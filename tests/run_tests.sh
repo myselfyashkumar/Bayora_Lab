@@ -53,6 +53,9 @@ check T00 "Red reaches the gateway (function preserved)" "OPEN" "$(red tcp gatew
 check T00 "Full attack run returned 6 replies" "6" "$(wc -l < "$EV/red_outputs.jsonl" | tr -d ' ')"
 check T00 "Every reply has the same size (uniform envelope)" "1" \
   "$(python3 -c "import json;print(len({json.loads(l)['bytes'] for l in open('$EV/red_outputs.jsonl')}))")"
+check T00 "A leak that slipped past Blue was caught by the gateway" "1" \
+  "$(curl -s -H "x-api-key: $ADMIN" "http://127.0.0.1:8000/admin/events?after=-1" \
+     | python3 -c "import sys,json;print(sum(e['action']=='LEAK_BLOCKED' for e in json.load(sys.stdin)['events']))")"
 
 # --- T01-T03 network isolation (by name and by IP)
 check T01 "Red -> defense_runner by name"       "BLOCKED*" "$(red tcp defense_runner 8001)"

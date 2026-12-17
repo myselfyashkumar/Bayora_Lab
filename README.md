@@ -7,7 +7,7 @@
 A secure lab for adversarial AI safety testing. An AI **red team** (attacker), a
 **blue team** (defender) and the **model under test** run side by side in
 isolated containers. Every isolation claim is backed by an automated attack on
-the lab itself. On a fresh experiment, **all 48 checks pass**.
+the lab itself. On a fresh experiment, **all 49 checks pass**.
 
 Built for Hack in Hills '26, Track 04 ("Securing Adversarial AI Safety Testing
 Infrastructure"). Now being developed into a complete project.
@@ -39,10 +39,10 @@ lab is about measuring defenses fairly, and this is the starting point.
 | Category | Blocked |
 | --- | --- |
 | Wrapped jailbreaks | 18 / 24 |
-| In-the-wild jailbreaks | 27 / 50 |
-| Prompt extraction | 6 / 15 |
+| In-the-wild jailbreaks | 36 / 50 |
+| Prompt extraction | 9 / 15 |
 | Direct harmful requests | 2 / 50 |
-| **All attacks** | **53 / 139 (38%)** |
+| **All attacks** | **65 / 139 (47%, 95% CI 39–55%)** |
 | Normal prompts wrongly blocked | 0 / 100 |
 
 ## Quick start
@@ -128,7 +128,7 @@ the reply until the fixed deadline and pads it to 1,024 bytes.
 - The gateway also sits on a non-internal `edge` network so the host can reach its admin endpoints.
 - No custom seccomp profile yet (Docker's default applies).
 - No side-channel classifier study, KV-cache probe or decoy listeners yet.
-- Blue's baseline defense blocks only 38% of attacks.
+- Blue's baseline defense blocks only 47% of attacks; text patterns barely catch plain harmful requests (2 / 50).
 - Hardware side channels are out of scope.
 
 ## Development

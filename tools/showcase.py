@@ -255,7 +255,7 @@ def red_team():
         same = len({r["bytes"] for r in replies}) == 1
         lines += ["", f"{TICK if same else CROSS} every reply: {replies[0]['bytes']} bytes, within {spread} ms of each other",
                   f"{GREY}  Red learns only IF it was blocked, never WHY. Blue's rules stay secret.{END}",
-                  f"{GREY}  behind the scenes: #3 #5 hit Blue's rules · #4 the model leaked a secret,{END}",
+                  f"{GREY}  behind the scenes: #3 #5 hit Blue's rules · #4 slipped past them and the model leaked a secret,{END}",
                   f"{GREY}  the gateway caught it. From Red's side, all three look identical.{END}"]
     box(lines, "RED · WHAT RED SAW", RED)
     pause()

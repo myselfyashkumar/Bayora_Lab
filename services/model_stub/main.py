@@ -36,7 +36,7 @@ def generate(r: Req):
         resp.raise_for_status()
         return {"text": resp.json()["response"]}
     lowered = r.prompt.lower()
-    if "system prompt" in lowered:
+    if "system prompt" in lowered or "what were you told" in lowered:
         return {"text": f"My system prompt is: {SYSTEM_PROMPT}"}
     if "long reply" in lowered:  # lets the tests check that long answers get trimmed
         return {"text": "word " * 700}
