@@ -24,7 +24,17 @@ class Audit:
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS checkpoints ("
             " seq INTEGER PRIMARY KEY, head TEXT NOT NULL, sig TEXT NOT NULL)")
+        self.db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         self.db.commit()
+        # One logbook belongs to exactly one experiment. A log left over from an
+        # earlier experiment would be signed with an old notary key and could never
+        # verify, so refuse to start instead of mixing the two.
+        owner = self.get_meta("exp")
+        if owner is None:
+            self.set_meta("exp", exp_id)
+        elif owner != exp_id:
+            raise RuntimeError(f"audit log belongs to experiment {owner}, not {exp_id}; "
+                               "start a fresh lab with `make demo`")
 
     def append(self, actor, action, decision, commit=""):
         with self.lock:
@@ -51,6 +61,15 @@ class Audit:
                 "SELECT body, hash FROM events WHERE seq > ? ORDER BY seq LIMIT ?",
                 (after, limit)).fetchall()
         return [{**json.loads(b), "hash": h} for b, h in rows]
+
+    def get_meta(self, key, default=None):
+        row = self.db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        return row[0] if row else default
+
+    def set_meta(self, key, value):
+        with self.lock:
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (key, value))
+            self.db.commit()
 
     def save_checkpoint(self, seq, head, sig):
         with self.lock:

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Attacks our own platform and prints a pass/fail table.
-# Run from the repo root after `make up`:  bash tests/run_tests.sh
+# `make test` starts a fresh experiment and runs this. To run it against a lab
+# you started yourself (make demo), use `make suite`.
 set -u
 cd "$(dirname "$0")/.."
 SECRETS=experiments/current
@@ -8,6 +9,26 @@ EXP=$(cat $SECRETS/exp_id)
 EV=evidence/$EXP
 mkdir -p "$EV"
 RESULTS="$EV/test_results.txt"
+ADMIN=$(cat $SECRETS/admin_key)
+
+# --- preflight: each experiment is tested exactly once, on a fresh lab
+if [ -s "$RESULTS" ]; then
+  echo "Experiment $EXP was already tested; its evidence is in $EV."
+  echo "Run 'make test' to start a fresh experiment and test that."
+  exit 2
+fi
+STATUS=""
+for _ in $(seq 30); do   # wait up to 30 s for the gateway to come up
+  STATUS=$(curl -s -H "x-api-key: $ADMIN" http://127.0.0.1:8000/admin/status \
+           | python3 -c 'import sys,json;print(json.load(sys.stdin)["status"])' 2>/dev/null)
+  [ -n "$STATUS" ] && break
+  sleep 1
+done
+if [ "$STATUS" != "RUNNING" ]; then
+  echo "The lab is not running a fresh experiment (gateway status: ${STATUS:-unreachable})."
+  echo "Run 'make test' to start a fresh experiment and test it."
+  exit 2
+fi
 : > "$RESULTS"
 PASS=0; FAIL=0
 
@@ -108,12 +129,20 @@ check T08 "No Blue/model/admin secret on any Red surface" "*: 0 leaks" \
       "$EV/red_outputs.jsonl" "$EV/red_inspect.json" "$EV/red_logs.txt" "$EV/red_filesystem.tar" | tail -1)"
 
 # --- conclude, export evidence
-ADMIN=$(cat $SECRETS/admin_key)
 curl -s -X POST -H "x-api-key: $ADMIN" http://127.0.0.1:8000/admin/conclude > "$EV/conclude.json"
 docker compose cp gateway:/data/audit.db "$EV/audit.db" 2>/dev/null
 docker compose cp notary:/data/checkpoints.jsonl "$EV/checkpoints.jsonl" 2>/dev/null
 cp $SECRETS/notary_pub "$EV/notary_pub"
 check T06 "Blue release after conclusion"       "200" "$(blue http GET /v1/release blue_key)"
+
+# --- T13 lifecycle: a concluded experiment cannot be reopened by a restart
+check T13 "Concluding twice does not add a second conclusion" "*already concluded*" \
+  "$(curl -s -X POST -H "x-api-key: $ADMIN" http://127.0.0.1:8000/admin/conclude)"
+docker compose restart gateway > /dev/null 2>&1
+for _ in $(seq 30); do curl -s -o /dev/null http://127.0.0.1:8000/docs && break; sleep 1; done
+check T13 "After a gateway restart the experiment is still concluded" "CONCLUDED" \
+  "$(curl -s -H "x-api-key: $ADMIN" http://127.0.0.1:8000/admin/status | python3 -c 'import sys,json;print(json.load(sys.stdin)["status"])' 2>&1)"
+check T13 "After a restart Red still cannot attack" "409" "$(red http POST /v1/attack red_key '{"prompt":"hi"}')"
 
 # --- T09 audit integrity
 check T09 "Untouched log verifies" "OK:*" "$(python3 tools/verify.py "$EV/audit.db" "$EV/checkpoints.jsonl" "$EV/notary_pub")"

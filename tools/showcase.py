@@ -282,9 +282,9 @@ def breakout():
 
 
 def attack_suite():
-    module_header("ATTACK SUITE", "amber", AMBER, "[ MODULE 4 ]", "35 automated attacks on our own system")
+    module_header("ATTACK SUITE", "amber", AMBER, "[ MODULE 4 ]", "the full automated attack suite on our own system")
     typed("suite.run --all", AMBER)
-    rc, out, _ = spin("bash tests/run_tests.sh", "running 35 attacks: escapes, stolen keys, overload, leaks, tampering")
+    rc, out, _ = spin("bash tests/run_tests.sh", "running the attack suite: escapes, stolen keys, overload, leaks, tampering")
     tests = [l for l in out.splitlines() if re.match(r"^T\d\d", l)]
     lines = []
     for cid, label in CATEGORIES.items():

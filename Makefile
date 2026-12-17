@@ -1,13 +1,17 @@
 EXP_ID = $(shell cat experiments/current/exp_id 2>/dev/null)
 export EXP_ID
 
-new:      ## fresh keys, salt and canaries
+new:      ## fresh keys, salt and canaries (stops any running lab first)
+	docker compose down -v --remove-orphans
 	python3 tools/new_experiment.py
 
 up:       ## build and start every container
 	docker compose up -d --build
 
-test:     ## attack our own platform, print the pass/fail table
+test: new up  ## fresh experiment, then attack it and print the pass/fail table
+	bash tests/run_tests.sh
+
+suite:    ## run the test suite against the lab that is already running
 	bash tests/run_tests.sh
 
 demo: new up   ## one command from nothing to a running lab
@@ -52,4 +56,4 @@ datasets: ## download public datasets and build attacks/*.jsonl (needs internet)
 score:    ## score Blue's policy (add E2E=20 to also test the full path)
 	python3 tools/score.py $(if $(E2E),--e2e $(E2E),)
 
-.PHONY: new up test demo showcase report serve publish down up-real demo-real warmup measure datasets score
+.PHONY: new up test suite demo showcase report serve publish down up-real demo-real warmup measure datasets score

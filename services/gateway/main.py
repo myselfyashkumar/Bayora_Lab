@@ -9,7 +9,7 @@ import sqlite3
 import time
 
 import httpx
-from fastapi import FastAPI, Header, Request
+from fastapi import FastAPI, Header
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -36,7 +36,9 @@ audit = Audit("/data/audit.db", EXP_ID)
 store = sqlite3.connect("/data/sealed.db", check_same_thread=False)
 store.execute("CREATE TABLE IF NOT EXISTS sealed (commit_hash TEXT, prompt TEXT, decision TEXT)")
 store.commit()
-state = {"status": "RUNNING", "overruns": 0}
+# The experiment status lives in the audit database, so a restarted gateway
+# cannot reopen an experiment that was already concluded.
+state = {"status": audit.get_meta("status", "RUNNING"), "overruns": 0}
 
 
 def role_of(key):
@@ -167,7 +169,10 @@ async def release(x_api_key: str = Header(default="")):
 async def conclude(x_api_key: str = Header(default="")):
     if role_of(x_api_key) != "admin":
         return await deny(role_of(x_api_key), "ADMIN_DENIED")
+    if state["status"] == "CONCLUDED":
+        return {"status": "CONCLUDED", "overruns": state["overruns"], "note": "already concluded"}
     state["status"] = "CONCLUDED"
+    audit.set_meta("status", "CONCLUDED")
     await log("admin", "CONCLUDE", "ok")
     await checkpoint()  # final signed checkpoint closes the chain
     return {"status": "CONCLUDED", "overruns": state["overruns"]}

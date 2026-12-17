@@ -44,6 +44,7 @@ CATEGORIES = {
     "T10": "Replies stay identical even if the model is wordy or down",
     "T11": "Dashboard works and refuses forged requests",
     "T12": "Blue's policy is scored on a real attack dataset",
+    "T13": "A finished experiment stays finished",
 }
 
 LINE = re.compile(r"^(T\d\d)\s+(.*?)\s+(PASS|FAIL)\s+\(got: (.*)\)\s*$")
@@ -82,6 +83,13 @@ def build(ev):
     spread_ms = round((max(secs) - min(secs)) * 1000) if secs else 0
     verify_line = next((t["got"] for t in tests if t["name"] == "Untouched log verifies"), "")
 
+    def size_card(sizes, spread_ms):
+        if not sizes:
+            return card("no replies", "Red's attack run returned nothing to measure", False)
+        if len(sizes) == 1:
+            return card(f"{sizes[0]} B", f"every reply the same size, within {spread_ms} ms of each other")
+        return card(f"{len(sizes)} sizes", f"replies came in {len(sizes)} different sizes ({', '.join(map(str, sizes))} B)", False)
+
     def card(big, small, good=True):
         cls = "card good" if good else "card bad"
         return f'<div class="{cls}"><div class="big">{big}</div><div class="small">{small}</div></div>'
@@ -90,7 +98,7 @@ def build(ev):
         card(f"{passed}/{len(tests)}", "attacks on our own system were stopped", passed == len(tests)),
         card(leaks, "secrets leaked to the Red team", leaks == "0"),
         card(f"{tamper_ok}/{len(tamper)}", "attempts to secretly edit the logbook were caught", tamper_ok == len(tamper)),
-        card(f"{sizes[0] if len(sizes) == 1 else 'varied'} B", f"every reply the same size, within {spread_ms} ms of each other", len(sizes) == 1),
+        size_card(sizes, spread_ms),
     ])
 
     cat_rows = ""
@@ -136,7 +144,9 @@ def build(ev):
     page = TEMPLATE.format(exp=html.escape(exp), when=html.escape(when), cards=cards,
                            cat_rows=cat_rows, reply_rows=reply_rows, all_rows=all_rows,
                            tamper_rows=tamper_rows, verify=html.escape(verify_line), svg=svg,
-                           headline=("All checks passed" if passed == len(tests) else f"{len(tests) - passed} checks failed"))
+                           headline=(f"✔ All {len(tests)} checks passed" if passed == len(tests) and tests
+                                     else f"✘ {len(tests) - passed} of {len(tests)} checks failed"),
+                           badge_cls="badge" if passed == len(tests) and tests else "badge bad")
     out = os.path.join(ev, "report.html")
     with open(out, "w", encoding="utf-8") as f:
         f.write(page)
@@ -168,6 +178,7 @@ main{{max-width:1100px;margin:0 auto;padding:32px 24px 64px}}
 header{{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--line);padding-bottom:20px}}
 h1{{margin:0;font-size:34px}}h1 span{{color:var(--amber)}}.sub{{color:var(--mute);margin-top:6px}}
 .badge{{background:#e9f6ef;color:var(--good);font-weight:700;padding:10px 16px;border-radius:999px;font-size:18px}}
+.badge.bad{{background:#fdecec;color:var(--bad)}}
 .cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:28px 0}}
 .card{{background:var(--card);border-radius:14px;padding:20px}}.card .big{{font-size:44px;font-weight:800}}.card.good .big{{color:var(--good)}}.card.bad .big{{color:var(--bad)}}.card .small{{color:var(--mute);font-size:15px}}
 h2{{font-size:22px;margin:36px 0 6px}}p.lead{{color:var(--mute);margin:0 0 14px}}
@@ -179,7 +190,7 @@ table{{width:100%;border-collapse:collapse;font-size:15px}}th{{text-align:left;c
 details{{margin-top:12px}}summary{{cursor:pointer;color:var(--amber);font-weight:600}}
 footer{{margin-top:40px;color:var(--mute);font-size:13px}}
 </style></head><body><main>
-<header><div><h1>Bayora Lab <span>·</span> Test Report</h1><div class="sub">Experiment {exp} · {when} · fresh keys and secrets for this run</div></div><div class="badge">✔ {headline}</div></header>
+<header><div><h1>Bayora Lab <span>·</span> Test Report</h1><div class="sub">Experiment {exp} · {when} · fresh keys and secrets for this run</div></div><div class="{badge_cls}">{headline}</div></header>
 <div class="cards">{cards}</div>
 
 <h2>How the lab is built</h2><p class="lead">Six containers, each on its own private network with no internet. The gateway is the only door between them.</p>
