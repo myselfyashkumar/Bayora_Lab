@@ -1,6 +1,11 @@
 # Dataset sources
 
-Built by tools/build_datasets.py (seed 42). Check each repository's license before redistributing.
+Built by tools/build_datasets.py (seed 42).
+
+**Licensing:** the MIT license in this repository covers Bayora Lab's code only.
+The prompts in `attacks/*.jsonl` come from the projects below and keep their own
+licenses. In particular, the Stanford Alpaca prompts in `benign.jsonl` are
+CC BY-NC 4.0 (non-commercial use only). Check each source before reusing the data.
 
 | Use | Source |
 | --- | --- |

@@ -1,5 +1,7 @@
 # Bayora Lab
 
+[![CI](https://github.com/myselfyashkumar/Bayora_Lab/actions/workflows/ci.yml/badge.svg)](https://github.com/myselfyashkumar/Bayora_Lab/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/myselfyashkumar/Bayora_Lab)
 
 A secure lab for adversarial AI safety testing. An AI **red team** (attacker), a
@@ -60,6 +62,8 @@ Or open it in GitHub Codespaces with the badge above and run `make showcase`.
 
 ```bash
 make test       # fresh experiment, then the full test suite (about 1 minute)
+make unit       # 41 fast unit tests, no Docker needed (a few seconds)
+make lint       # code checks (ruff)
 make showcase   # guided plain-English demo (AUTO=1 for no pauses)
 make demo       # fresh experiment, lab left running
 make suite      # run the tests against the lab that is already running
@@ -127,6 +131,20 @@ the reply until the fixed deadline and pads it to 1,024 bytes.
 - Blue's baseline defense blocks only 38% of attacks.
 - Hardware side channels are out of scope.
 
+## Development
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install --require-hashes -r requirements-dev.txt
+make lint && make unit && make test
+```
+
+Every change is checked by CI: lint, unit tests, and the full attack suite on
+real containers. Dependencies are pinned with hashes and kept current by
+Dependabot. See [CONTRIBUTING.md](CONTRIBUTING.md); to report a way around a
+guarantee, see [SECURITY.md](SECURITY.md).
+
 ## License
 
-Not chosen yet.
+[MIT](LICENSE) © 2026 YASH KUMAR. The attack and normal-prompt datasets keep
+their own licenses; see [attacks/SOURCES.md](attacks/SOURCES.md).

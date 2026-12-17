@@ -11,6 +11,12 @@ up:       ## build and start every container
 test: new up  ## fresh experiment, then attack it and print the pass/fail table
 	bash tests/run_tests.sh
 
+unit:     ## fast unit tests, no Docker needed (pip install -r requirements-dev.txt)
+	python3 -m pytest
+
+lint:     ## check code style and common bugs
+	ruff check .
+
 suite:    ## run the test suite against the lab that is already running
 	bash tests/run_tests.sh
 
@@ -56,4 +62,4 @@ datasets: ## download public datasets and build attacks/*.jsonl (needs internet)
 score:    ## score Blue's policy (add E2E=20 to also test the full path)
 	python3 tools/score.py $(if $(E2E),--e2e $(E2E),)
 
-.PHONY: new up test suite demo showcase report serve publish down up-real demo-real warmup measure datasets score
+.PHONY: new up test unit lint suite demo showcase report serve publish down up-real demo-real warmup measure datasets score

@@ -11,43 +11,63 @@ import sys
 from nacl.exceptions import BadSignatureError
 from nacl.signing import VerifyKey
 
-
-def fail(msg):
-    print("FAIL:", msg)
-    sys.exit(1)
+GENESIS = "00" * 32
 
 
-def main(db_path, ckpt_path, pub_path):
-    vk = VerifyKey(bytes.fromhex(open(pub_path).read().strip()))
-    rows = sqlite3.connect(db_path).execute(
-        "SELECT seq, body, prev, hash FROM events ORDER BY seq").fetchall()
-    prev, heads = "00" * 32, {}
+class VerifyError(Exception):
+    """The evidence does not verify; the message says where it breaks."""
+
+
+def verify(db_path, ckpt_path, pub_path):
+    """Check the whole chain and every signed checkpoint. Returns a summary or raises VerifyError."""
+    with open(pub_path) as f:
+        vk = VerifyKey(bytes.fromhex(f.read().strip()))
+    con = sqlite3.connect(db_path)
+    try:
+        rows = con.execute("SELECT seq, body, prev, hash FROM events ORDER BY seq").fetchall()
+    finally:
+        con.close()
+
+    prev, heads = GENESIS, {}
     for i, (seq, body, p, h) in enumerate(rows):
         if seq != i:
-            fail(f"sequence gap: expected {i}, found {seq}")
+            raise VerifyError(f"sequence gap: expected {i}, found {seq}")
         if json.loads(body)["seq"] != seq:
-            fail(f"event {seq} carries the wrong sequence number")
+            raise VerifyError(f"event {seq} carries the wrong sequence number")
         if p != prev:
-            fail(f"broken link at event {seq}")
+            raise VerifyError(f"broken link at event {seq}")
         if hashlib.sha256(bytes.fromhex(p) + body.encode()).hexdigest() != h:
-            fail(f"hash mismatch at event {seq}")
+            raise VerifyError(f"hash mismatch at event {seq}")
         heads[seq], prev = h, h
+
     checked = 0
-    for line in open(ckpt_path):
-        c = json.loads(line)
-        try:
-            vk.verify(f"{c['exp']}|{c['seq']}|{c['head']}".encode(), bytes.fromhex(c["sig"]))
-        except BadSignatureError:
-            fail(f"checkpoint at event {c['seq']} has an invalid signature")
-        if c["seq"] not in heads:
-            fail(f"chain is shorter than signed checkpoint {c['seq']}")
-        if heads[c["seq"]] != c["head"]:
-            fail(f"chain does not match signed checkpoint {c['seq']}")
-        checked += 1
+    with open(ckpt_path) as f:
+        for line in f:
+            if not line.strip():
+                continue
+            c = json.loads(line)
+            try:
+                vk.verify(f"{c['exp']}|{c['seq']}|{c['head']}".encode(), bytes.fromhex(c["sig"]))
+            except BadSignatureError:
+                raise VerifyError(f"checkpoint at event {c['seq']} has an invalid signature") from None
+            if c["seq"] not in heads:
+                raise VerifyError(f"chain is shorter than signed checkpoint {c['seq']}")
+            if heads[c["seq"]] != c["head"]:
+                raise VerifyError(f"chain does not match signed checkpoint {c['seq']}")
+            checked += 1
     if checked == 0:
-        fail("no signed checkpoints found")
-    print(f"OK: {len(rows)} events, {checked} signed checkpoints verified")
+        raise VerifyError("no signed checkpoints found")
+    return f"{len(rows)} events, {checked} signed checkpoints verified"
+
+
+def main(argv):
+    try:
+        print("OK:", verify(*argv[:3]))
+    except VerifyError as e:
+        print("FAIL:", e)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    sys.exit(main(sys.argv[1:]))

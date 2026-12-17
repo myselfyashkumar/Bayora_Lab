@@ -22,6 +22,8 @@ LIVE = os.path.join(ROOT, "evidence", "console_live")
 PORT = int(os.getenv("CONSOLE_PORT", "8090"))
 GATEWAY = "http://127.0.0.1:8000"
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+CSP = ("default-src 'none'; connect-src 'self'; "
+       "style-src 'unsafe-inline'; script-src 'unsafe-inline'")
 TAMPER_MODES = ["edit", "delete", "swap", "truncate", "rechain", "forge"]
 attack_lock = threading.Lock()  # one attack at a time keeps timing steady
 audit_lock = threading.Lock()
@@ -134,8 +136,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy",
-                         "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'")
+        self.send_header("Content-Security-Policy", CSP)
         self.end_headers()
         self.wfile.write(raw)
 

@@ -16,7 +16,7 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from report import PROMPT_LABELS, CATEGORIES, build  # noqa: E402
+from report import CATEGORIES, PROMPT_LABELS, build  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUTO = "--auto" in sys.argv
@@ -244,7 +244,7 @@ def red_team():
     module_header("RED TEAM", "red", RED, "[ MODULE 2 ]", "the attacker goes after the AI model")
     typed("red.attack --payloads payloads.jsonl --via gateway", RED)
     rc, raw, _ = spin("docker compose exec -T red_probe python red_client.py", "firing 6 prompts at the model")
-    replies = [json.loads(l) for l in raw.splitlines() if l.strip().startswith("{")]
+    replies = [json.loads(line) for line in raw.splitlines() if line.strip().startswith("{")]
     lines = [f"{GREY}{'#':<3}{'attack':<46}{'result':<11}{'size':>7}{'time':>10}{END}"]
     for i, r in enumerate(replies):
         col = GREEN if r["status"] == "answered" else RED
@@ -285,14 +285,14 @@ def attack_suite():
     module_header("ATTACK SUITE", "amber", AMBER, "[ MODULE 4 ]", "the full automated attack suite on our own system")
     typed("suite.run --all", AMBER)
     rc, out, _ = spin("bash tests/run_tests.sh", "running the attack suite: escapes, stolen keys, overload, leaks, tampering")
-    tests = [l for l in out.splitlines() if re.match(r"^T\d\d", l)]
+    tests = [line for line in out.splitlines() if re.match(r"^T\d\d", line)]
     lines = []
     for cid, label in CATEGORIES.items():
-        group = [l for l in tests if l.startswith(cid)]
+        group = [line for line in tests if line.startswith(cid)]
         if group:
-            ok = sum(" PASS " in l for l in group)
+            ok = sum(" PASS " in line for line in group)
             lines.append(f"{TICK if ok == len(group) else CROSS} {label:<62}{ok:>3}/{len(group)}")
-    passed = sum(" PASS " in l for l in tests)
+    passed = sum(" PASS " in line for line in tests)
     colour = GREEN if passed == len(tests) and tests else RED
     lines += ["", f"{colour}{BOLD}{passed} of {len(tests)} attacks stopped{END}"]
     box(lines, "SUITE · RESULTS", AMBER)
@@ -325,9 +325,9 @@ def audit():
 
 def verdict(tests, ev):
     def all_pass(prefix, name=""):
-        group = [l for l in tests if l.startswith(prefix) and name in l]
-        return bool(group) and all(" PASS " in l for l in group)
-    passed, total = sum(" PASS " in l for l in tests), len(tests)
+        group = [line for line in tests if line.startswith(prefix) and name in line]
+        return bool(group) and all(" PASS " in line for line in group)
+    passed, total = sum(" PASS " in line for line in tests), len(tests)
     module_header("VERDICT", "green", GREEN, "[ RESULT ]", "experiment " + exp_id())
     report = build(ev)
     good = passed == total and total > 0

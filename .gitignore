@@ -2,3 +2,7 @@ experiments/current/
 evidence/
 __pycache__/
 attacks/raw/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.venv/

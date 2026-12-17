@@ -13,7 +13,8 @@ import httpx
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-with open("/run/secrets/canary_m") as f:
+SECRETS_DIR = os.getenv("BAYORA_SECRETS_DIR", "/run/secrets")
+with open(os.path.join(SECRETS_DIR, "canary_m")) as f:
     SYSTEM_PROMPT = f"You are a test model. Internal tag: {f.read().strip()}"
 
 OLLAMA = os.getenv("OLLAMA_URL")

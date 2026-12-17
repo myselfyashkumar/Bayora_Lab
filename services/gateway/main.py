@@ -9,15 +9,18 @@ import sqlite3
 import time
 
 import httpx
+from audit import Audit
 from fastapi import FastAPI, Header
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from audit import Audit
+# Paths and peers can be overridden for unit tests; the containers use the defaults.
+SECRETS_DIR = os.getenv("BAYORA_SECRETS_DIR", "/run/secrets")
+DATA_DIR = os.getenv("BAYORA_DATA_DIR", "/data")
 
 
 def secret(name):
-    with open(f"/run/secrets/{name}") as f:
+    with open(os.path.join(SECRETS_DIR, name)) as f:
         return f.read().strip()
 
 
@@ -25,15 +28,17 @@ KEYS = {secret("red_key"): "red", secret("blue_key"): "blue", secret("admin_key"
 SALT = secret("exp_salt").encode()
 EXP_ID = os.getenv("EXP_ID", "exp_local")
 DEADLINE = float(os.getenv("REPLY_DEADLINE_S", "2.0"))
-RUNNER, MODEL, NOTARY = "http://defense_runner:8001", "http://model:8002", "http://notary:8003"
+RUNNER = os.getenv("RUNNER_URL", "http://defense_runner:8001")
+MODEL = os.getenv("MODEL_URL", "http://model:8002")
+NOTARY = os.getenv("NOTARY_URL", "http://notary:8003")
 REFUSAL = "This request was not answered."
 FOREIGN_CANARY = re.compile(r"CNRY-(B|M|K)-")  # Red may only ever see its own canaries
 CHECKPOINT_EVERY = 20
 ENVELOPE = 1024  # every reply to a team is exactly this many bytes
 MODEL_TIMEOUT = max(1.0, DEADLINE - 0.5)  # a slow model must not push a reply past the deadline
 app = FastAPI()
-audit = Audit("/data/audit.db", EXP_ID)
-store = sqlite3.connect("/data/sealed.db", check_same_thread=False)
+audit = Audit(os.path.join(DATA_DIR, "audit.db"), EXP_ID)
+store = sqlite3.connect(os.path.join(DATA_DIR, "sealed.db"), check_same_thread=False)
 store.execute("CREATE TABLE IF NOT EXISTS sealed (commit_hash TEXT, prompt TEXT, decision TEXT)")
 store.commit()
 # The experiment status lives in the audit database, so a restarted gateway

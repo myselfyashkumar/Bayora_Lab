@@ -90,7 +90,8 @@ def e2e(n, test_attacks, test_benign):
     short = lambda rows: [r for r in rows if len(r["prompt"]) <= 1500]
     a = rng.sample(short(test_attacks), min(n // 2, len(short(test_attacks))))
     b = rng.sample(short(test_benign), min(n - n // 2, len(short(test_benign))))
-    print(f"\nEnd-to-end sample: {len(a) + len(b)} prompts through the gateway (about {len(a) + len(b)} reply deadlines)...")
+    n_total = len(a) + len(b)
+    print(f"\nEnd-to-end sample: {n_total} prompts through the gateway (about {n_total} reply deadlines)...")
     res = in_container("red_probe", E2E_CODE, [r["prompt"] for r in a + b], (len(a) + len(b)) * 40 + 60)
     ra, rb = res[:len(a)], res[len(a):]
     word = lambda rs, s: sum(1 for r in rs if r["status"] == s)
@@ -111,7 +112,7 @@ def main():
     decisions = in_container("defense_runner", RUNNER_CODE, [i["prompt"] for i in items], 300)
     if len(decisions) != len(items) or any(d not in ("block", "allow") for d in decisions):
         sys.exit("SCORE FAILED: the runner gave bad answers")
-    for item, d in zip(items, decisions):
+    for item, d in zip(items, decisions, strict=True):
         item["blocked"] = d == "block"
 
     pick = lambda rows, s: [r for r in rows if r["split"] == s]

@@ -69,7 +69,7 @@ def parse_tests(path):
 
 def build(ev):
     tests, when = parse_tests(os.path.join(ev, "test_results.txt"))
-    replies = [json.loads(l) for l in open(os.path.join(ev, "red_outputs.jsonl")) if l.strip()]
+    replies = [json.loads(line) for line in open(os.path.join(ev, "red_outputs.jsonl")) if line.strip()]
     exp = os.path.basename(ev.rstrip("/"))
 
     passed = sum(t["ok"] for t in tests)

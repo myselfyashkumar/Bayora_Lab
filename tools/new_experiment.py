@@ -6,6 +6,7 @@ Writes experiments/current/ (mounted into containers as Compose secrets).
 import os
 import secrets
 import shutil
+
 from nacl.signing import SigningKey
 
 out = os.path.join(os.path.dirname(__file__), "..", "experiments", "current")

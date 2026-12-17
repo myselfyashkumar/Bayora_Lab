@@ -1,5 +1,8 @@
-FROM python:3.11-slim
-RUN pip install --no-cache-dir fastapi uvicorn httpx pynacl \
+FROM python:3.12-slim
+# Exact versions with hashes: every build installs the same, verified packages.
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt \
+ && rm /tmp/requirements.txt \
  && useradd -u 10001 -m app \
  && mkdir -p /data && chown 10001:10001 /data
 ARG SERVICE
