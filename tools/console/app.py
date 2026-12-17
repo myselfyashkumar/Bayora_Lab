@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 SECRETS = os.path.join(ROOT, "experiments", "current")
 LIVE = os.path.join(ROOT, "evidence", "console_live")
 PORT = int(os.getenv("CONSOLE_PORT", "8090"))
-GATEWAY = "http://127.0.0.1:8000"
+GATEWAY = "http://127.0.0.1:9000"  # the admin listener; the team API is not published
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 CSP = ("default-src 'none'; connect-src 'self'; "
        "style-src 'unsafe-inline'; script-src 'unsafe-inline'")

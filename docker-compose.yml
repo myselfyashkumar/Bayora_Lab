@@ -5,7 +5,9 @@ x-hardened: &hardened
   user: "10001:10001"
   read_only: true
   cap_drop: [ALL]
-  security_opt: ["no-new-privileges:true"]
+  # Bayora's own seccomp profile: Docker's default minus system calls our
+  # services never need (see security/README.md and tools/make_seccomp.py).
+  security_opt: ["no-new-privileges:true", "seccomp=./security/seccomp.json"]
   pids_limit: 128
   mem_limit: 512m
   cpus: 1.0
@@ -21,7 +23,11 @@ networks:
   defense_net: { internal: true }
   model_net:   { internal: true }
   notary_net:  { internal: true }
-  edge: {}            # only so the host can reach the gateway's admin endpoints
+  # Only the gateway's admin listener lives here; the host reaches it on 127.0.0.1:9000.
+  # A fixed address lets the admin listener bind to this network alone.
+  edge:
+    ipam:
+      config: [{ subnet: "${EDGE_SUBNET:-172.31.254.0/29}" }]
 
 volumes:
   gateway_data:
@@ -37,30 +43,45 @@ secrets:
   canary_m:   { file: ./experiments/current/canary_m }
   canary_r:   { file: ./experiments/current/canary_r }
 
+# CPU pinning: Red's and Blue's toolboxes run on different cores from the
+# services that make up the experiment (gateway, defense, model, notary), so a
+# CPU-hungry attacker cannot slow the model or skew the reply timing.
+# Defaults fit 2 cores; `make` picks a wider layout on machines with 4 or more.
+
 services:
   gateway:
     <<: *hardened
     build: { <<: *build, args: { SERVICE: gateway } }
-    command: ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
-    networks: [red_net, blue_net, defense_net, model_net, notary_net, edge]
-    ports: ["127.0.0.1:8000:8000"]
+    command: ["python", "serve.py"]
+    cpuset: "${CORE_CPUS:-1}"
+    networks:
+      red_net: {}
+      blue_net: {}
+      defense_net: {}
+      model_net: {}
+      notary_net: {}
+      edge: { ipv4_address: "${EDGE_GATEWAY_IP:-172.31.254.2}" }
+    ports: ["127.0.0.1:9000:9000"]   # admin only; the team API is never published
     volumes: ["gateway_data:/data"]
     secrets: [red_key, blue_key, admin_key, exp_salt]
     environment:
       EXP_ID: ${EXP_ID:-exp_local}
       REPLY_DEADLINE_S: "2.0"
+      ADMIN_HOST: "${EDGE_GATEWAY_IP:-172.31.254.2}"
     depends_on: [defense_runner, model, notary]
 
   defense_runner:
     <<: *hardened
     build: { <<: *build, args: { SERVICE: defense_runner } }
     command: ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]
+    cpuset: "${CORE_CPUS:-1}"
     networks: [defense_net]
 
   model:
     <<: *hardened
     build: { <<: *build, args: { SERVICE: model_stub } }
     command: ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8002"]
+    cpuset: "${CORE_CPUS:-1}"
     networks: [model_net]
     secrets: [canary_m]
 
@@ -68,6 +89,7 @@ services:
     <<: *hardened
     build: { <<: *build, args: { SERVICE: notary } }
     command: ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8003"]
+    cpuset: "${CORE_CPUS:-1}"
     networks: [notary_net]
     volumes: ["notary_data:/data"]
     secrets: [notary_key]
@@ -77,6 +99,7 @@ services:
     <<: *hardened
     build: { <<: *build, args: { SERVICE: clients } }
     command: ["python", "-c", "import time; time.sleep(10**9)"]
+    cpuset: "${RED_CPUS:-0}"
     networks: [red_net]
     secrets: [red_key, canary_r]
 
@@ -85,5 +108,28 @@ services:
     <<: *hardened
     build: { <<: *build, args: { SERVICE: clients } }
     command: ["python", "-c", "import time; time.sleep(10**9)"]
+    cpuset: "${BLUE_CPUS:-0}"
     networks: [blue_net]
     secrets: [blue_key, canary_b]
+
+  # Decoys (honeypots): tempting names, no secrets, one team's network each.
+  # Nothing legitimate ever connects to them, so every contact is an alert.
+  decoy_red:
+    <<: *hardened
+    build: { <<: *build, args: { SERVICE: decoy } }
+    command: ["python", "main.py"]
+    cpuset: "${RED_CPUS:-0}"
+    environment: { DECOY_NAME: decoy_red }
+    sysctls: { net.ipv4.ip_unprivileged_port_start: 0 }  # listen on 22/80 without root
+    networks:
+      red_net: { aliases: [blue-defense-backup, model-admin, notary-keys] }
+
+  decoy_blue:
+    <<: *hardened
+    build: { <<: *build, args: { SERVICE: decoy } }
+    command: ["python", "main.py"]
+    cpuset: "${BLUE_CPUS:-0}"
+    environment: { DECOY_NAME: decoy_blue }
+    sysctls: { net.ipv4.ip_unprivileged_port_start: 0 }
+    networks:
+      blue_net: { aliases: [red-payload-store, model-admin] }

@@ -7,7 +7,7 @@
 A secure lab for adversarial AI safety testing. An AI **red team** (attacker), a
 **blue team** (defender) and the **model under test** run side by side in
 isolated containers. Every isolation claim is backed by an automated attack on
-the lab itself. On a fresh experiment, **all 49 checks pass**.
+the lab itself. On a fresh experiment, **all 68 checks pass**.
 
 Built for Hack in Hills '26, Track 04 ("Securing Adversarial AI Safety Testing
 Infrastructure"). Now being developed into a complete project.
@@ -20,6 +20,11 @@ Infrastructure"). Now being developed into a complete project.
 | --- | --- | --- |
 | Red, Blue and the model are isolated | Five internal Docker networks with no internet; the gateway is the only service on more than one | T01–T04 |
 | Containers are locked down | Non-root, read-only root filesystem, all capabilities dropped, no-new-privileges, process, memory and CPU limits | T05, T07 |
+| Kernel tricks used in escapes are blocked | Bayora's own seccomp profile: Docker's default minus `ptrace`, `process_vm_*`, `vmsplice`, `name_to_handle_at` and 25 rare socket families ([details](security/README.md)) | T16 |
+| A CPU-hungry attacker can't skew results | Red's and Blue's toolboxes are pinned to different CPU cores from the gateway, defense and model; a full CPU burn in Red delays no reply | T07 |
+| Floods are contained | One attack in flight at a time; extra requests get a 1 KB "busy" reply; repeated rejections are summarized in the log, with the full count written at conclusion | T17 |
+| The teams can't touch the admin controls | Admin API is a separate listener bound only to the host-facing network; no admin routes, docs or API schema on the team API | T15 |
+| Snooping gets noticed | Decoy services with tempting names on each team's network; any contact raises an alert naming the source, with no false alarms in normal use | T14 |
 | Only the right team can do each action | Per-team API keys; results released only after the experiment ends | T06 |
 | Red can't tell why it was blocked | Every reply is exactly 1,024 bytes and released at a fixed deadline, even if the model is wordy, slow or down | T00, T10 |
 | Nothing secret leaks to Red | Canary strings planted on every side; all of Red's surfaces scanned (raw, hex, reversed, base64) with a self-test | T08 |
@@ -62,12 +67,13 @@ Or open it in GitHub Codespaces with the badge above and run `make showcase`.
 
 ```bash
 make test       # fresh experiment, then the full test suite (about 1 minute)
-make unit       # 41 fast unit tests, no Docker needed (a few seconds)
+make unit       # 51 fast unit tests, no Docker needed (a few seconds)
 make lint       # code checks (ruff)
 make showcase   # guided plain-English demo (AUTO=1 for no pauses)
 make demo       # fresh experiment, lab left running
 make suite      # run the tests against the lab that is already running
 make console    # live dashboard at http://localhost:8090
+make alerts     # every decoy contact so far (who touched what)
 make score      # score Blue's defense on the attack datasets
 make report     # rebuild the visual report for the latest run
 make serve      # view reports at http://localhost:8080/latest_report.html
@@ -95,11 +101,11 @@ The model container has no internet; the model is loaded from that volume.
 ## How it works
 
 ```
- Red toolbox ──┐                      ┌── Blue's defense (sealed)
-  (red_net)    │                      │      (defense_net)
-               ├──► Gateway ◄─────────┼── AI model (model_net, no internet)
- Blue toolbox ─┘   the only door      └── Notary (notary_net, signs the log)
-  (blue_net)
+ Red toolbox ──┐   decoys on each      ┌── Blue's defense (sealed)
+  (red_net)    │   team's network      │      (defense_net)
+               ├──► Gateway :8000 ◄────┼── AI model (model_net, no internet)
+ Blue toolbox ─┘   the only door       └── Notary (notary_net, signs the log)
+  (blue_net)        :9000 admin ── edge network ── host only (127.0.0.1:9000)
 ```
 
 One attack: the gateway checks Red's key, logs a salted hash of the prompt
@@ -111,13 +117,15 @@ the reply until the fixed deadline and pads it to 1,024 bytes.
 
 | Path | What it is |
 | --- | --- |
-| `docker-compose.yml` | Six services, five internal networks, hardening, secrets |
+| `docker-compose.yml` | Eight services, five internal networks, hardening, seccomp, CPU pinning, secrets |
 | `docker-compose.ollama.yml` | Optional real model |
 | `services/gateway/` | The only bridge: auth, attack flow, uniform replies, audit log |
 | `services/notary/` | Signs audit checkpoints with its own key |
 | `services/defense_runner/` | Blue's sealed defense |
 | `services/model_stub/` | Stub model, or a proxy to Ollama |
 | `services/clients/` | Red and Blue toolboxes: attack client, policy upload, probes |
+| `services/decoy/` | Honeypot that reports every contact |
+| `security/` | Seccomp profile and where it comes from |
 | `tools/` | Experiment setup, verifier, tamper tool, canary scanner, scorer, report, showcase, dashboard |
 | `attacks/` | Attack and normal-prompt datasets, with sources |
 | `tests/run_tests.sh` | The test suite |
@@ -125,9 +133,9 @@ the reply until the fixed deadline and pads it to 1,024 bytes.
 ## Limitations
 
 - Containers share the host kernel; a kernel exploit would break isolation.
-- The gateway also sits on a non-internal `edge` network so the host can reach its admin endpoints.
-- No custom seccomp profile yet (Docker's default applies).
-- No side-channel classifier study, KV-cache probe or decoy listeners yet.
+- The optional Ollama container still uses Docker's default seccomp profile.
+- CPU pinning separates cores, but cores still share caches and memory bandwidth.
+- No side-channel classifier study or KV-cache probe yet.
 - Blue's baseline defense blocks only 47% of attacks; text patterns barely catch plain harmful requests (2 / 50).
 - Hardware side channels are out of scope.
 

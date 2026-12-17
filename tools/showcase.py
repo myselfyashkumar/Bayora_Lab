@@ -179,7 +179,8 @@ def home():
     time.sleep(2)
 
     running = 0
-    for svc in ["gateway", "defense_runner", "model", "notary", "red_probe", "blue_probe"]:
+    services = ["gateway", "defense_runner", "model", "notary", "red_probe", "blue_probe", "decoy_red", "decoy_blue"]
+    for svc in services:
         cid = sh(f"docker compose ps -q {svc}").stdout.strip()
         if cid and sh(f"docker inspect -f '{{{{.State.Running}}}}' {cid}").stdout.strip() == "true":
             running += 1
@@ -190,11 +191,11 @@ def home():
         os_name = m[1] if m else os_name
     docker_v = sh("docker version --format '{{.Server.Version}}'").stdout.strip() or "?"
     now = datetime.datetime.now()
-    ready = running == 6
+    ready = running == len(services)
     info = [
         ("os", os_name), ("kernel", platform.release()[:34]), ("user", f"{getpass.getuser()} @ {platform.node()}"),
         ("docker", docker_v), ("python", platform.python_version()), ("experiment", exp_id()),
-        ("containers", f"{running} running · hardened"), ("networks", f"{nets} isolated · no internet"),
+        ("containers", f"{running} running · hardened"), ("networks", f"{nets} · teams isolated, no internet"),
         ("session", now.strftime("%Y-%m-%d  %H:%M")),
         ("status", f"{GREEN}✔ READY{END}" if ready else f"{RED}✘ NOT READY{END}"),
     ]
@@ -263,9 +264,10 @@ def red_team():
 
 def breakout():
     module_header("BREAKOUT", "red", RED, "[ MODULE 3 ]", "Red attacks the platform itself")
-    typed("red.escape --targets defense,model,internet,filesystem", RED)
+    typed("red.escape --targets defense,model,admin,internet,filesystem,kernel", RED)
     tries = [("connect to Blue's sealed defense", "tcp defense_runner 8001"),
              ("connect to the AI model directly", "tcp model 8002"),
+             ("reach the admin controls", "tcp gateway 9000"),
              ("reach the internet", "tcp 1.1.1.1 443"),
              ("overwrite its own program files", "write /app/hack.py")]
     lines = []
@@ -276,7 +278,22 @@ def breakout():
         print("\r" + " " * 70 + "\r", end="")
         lines.append(f"{'red → ' + what:<46} {GREEN if blocked else RED}{BOLD}{'BLOCKED' if blocked else 'ALLOWED'}{END} {TICK if blocked else CROSS}")
         time.sleep(0.4)
-    box(lines + ["", f"{GREY}  no route exists: separate networks, read-only filesystem, no privileges{END}"],
+
+    print(f"  {DIM}→ trying kernel tricks used in container escapes...{END}", end="", flush=True)
+    res = sh("docker compose exec -T red_probe python probe.py syscalls").stdout
+    blocked = "ALL_BLOCKED" in res
+    print("\r" + " " * 70 + "\r", end="")
+    lines.append(f"{'red → ptrace, vmsplice, rare sockets':<46} {GREEN if blocked else RED}{BOLD}{'BLOCKED' if blocked else 'ALLOWED'}{END} {TICK if blocked else CROSS}")
+
+    # The decoy: a tempting server on Red's own network. Reaching it is the trap.
+    print(f"  {DIM}→ snooping on a server called 'blue-defense-backup'...{END}", end="", flush=True)
+    sh("docker compose exec -T red_probe python probe.py tcp blue-defense-backup 8001")
+    time.sleep(0.5)
+    caught = "decoy_contact" in sh("docker compose logs --no-log-prefix decoy_red").stdout
+    print("\r" + " " * 70 + "\r", end="")
+    lines.append(f"{'red → blue-defense-backup (a decoy)':<46} {AMBER}{BOLD}{'TRAPPED' if caught else 'MISSED'}{END} {TICK if caught else CROSS}")
+    box(lines + ["", f"{GREY}  no route exists: separate networks, read-only filesystem, no privileges,{END}",
+                 f"{GREY}  blocked system calls. The decoy has no secrets; touching it raised an alert.{END}"],
         "BREAKOUT · RESULTS", RED)
     pause()
 

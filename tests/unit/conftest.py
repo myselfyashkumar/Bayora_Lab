@@ -57,6 +57,7 @@ class Lab:
     notary: types.ModuleType = None
     model: types.ModuleType = None
     client: TestClient = None
+    admin: TestClient = None
     model_down: bool = field(default=False)
 
     def headers(self, role):
@@ -72,6 +73,7 @@ class Lab:
     def reload_gateway(self):
         """Start a new gateway process on the same data, as a container restart would."""
         self.client.close()
+        self.admin.close()
         self.gateway = load_service("bayora_gateway", "gateway")
         self._wire()
 
@@ -86,7 +88,8 @@ class Lab:
             AsyncClient=functools.partial(httpx.AsyncClient, mounts=mounts),
             HTTPError=httpx.HTTPError)
         self.gateway.httpx = fake_httpx
-        self.client = TestClient(self.gateway.app)
+        self.client = TestClient(self.gateway.app)        # the team API (Red, Blue)
+        self.admin = TestClient(self.gateway.admin_app)   # the separate admin listener
 
     def set_model_down(self, down=True):
         self.model_down = down
@@ -142,3 +145,4 @@ def lab(tmp_path, monkeypatch):
     lab._wire()
     yield lab
     lab.client.close()
+    lab.admin.close()

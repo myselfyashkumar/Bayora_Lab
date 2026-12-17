@@ -38,13 +38,17 @@ CATEGORIES = {
     "T04": "Nothing can reach the internet",
     "T05": "Containers are locked down",
     "T06": "Wrong keys and early access are refused",
-    "T07": "Overload attacks are contained",
+    "T07": "Overload is contained: processes capped, CPU cores separated",
     "T08": "No secrets leak to Red",
     "T09": "Logbook tampering is always caught",
     "T10": "Replies stay identical even if the model is wordy or down",
     "T11": "Dashboard works and refuses forged requests",
     "T12": "Blue's policy is scored on a real attack dataset",
-    "T13": "A finished experiment stays finished",
+    "T13": "A finished experiment stays finished, on a fresh model",
+    "T14": "Decoys catch anyone who goes looking, with no false alarms",
+    "T15": "The teams cannot even reach the admin controls",
+    "T16": "System calls used in container escapes are blocked",
+    "T17": "Request floods are turned away and summarized",
 }
 
 LINE = re.compile(r"^(T\d\d)\s+(.*?)\s+(PASS|FAIL)\s+\(got: (.*)\)\s*$")

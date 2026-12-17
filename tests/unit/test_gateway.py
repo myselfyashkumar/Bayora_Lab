@@ -38,9 +38,21 @@ def test_only_blue_can_upload_a_policy(lab):
 
 def test_admin_endpoints_need_the_admin_key(lab):
     for path in ("/admin/status", "/admin/events"):
-        assert lab.client.get(path, headers=lab.headers("red")).status_code == 403
-        assert lab.client.get(path, headers=lab.headers("admin")).status_code == 200
-    assert lab.client.post("/admin/conclude", headers=lab.headers("blue")).status_code == 403
+        assert lab.admin.get(path, headers=lab.headers("red")).status_code == 403
+        assert lab.admin.get(path, headers=lab.headers("admin")).status_code == 200
+    assert lab.admin.post("/admin/conclude", headers=lab.headers("blue")).status_code == 403
+
+
+def test_admin_endpoints_do_not_exist_on_the_team_api(lab):
+    for path in ("/admin/status", "/admin/events"):
+        assert lab.client.get(path, headers=lab.headers("admin")).status_code == 404
+    assert lab.client.post("/admin/conclude", headers=lab.headers("admin")).status_code == 404
+
+
+def test_no_api_map_is_served(lab):
+    for client in (lab.client, lab.admin):
+        for path in ("/docs", "/redoc", "/openapi.json"):
+            assert client.get(path).status_code == 404
 
 
 def test_a_bad_policy_is_rejected(lab):
@@ -121,7 +133,7 @@ def test_the_log_holds_a_salted_hash_not_the_prompt(lab):
 def test_results_are_released_only_after_conclusion(lab):
     lab.attack("secret payload")
     assert lab.client.get("/v1/release", headers=lab.headers("blue")).status_code == 409
-    assert lab.client.post("/admin/conclude", headers=lab.headers("admin")).status_code == 200
+    assert lab.admin.post("/admin/conclude", headers=lab.headers("admin")).status_code == 200
 
     blue = body(lab.client.get("/v1/release", headers=lab.headers("blue")))["results"]
     red = body(lab.client.get("/v1/release", headers=lab.headers("red")))["results"]
@@ -132,17 +144,17 @@ def test_results_are_released_only_after_conclusion(lab):
 # --- the experiment lifecycle --------------------------------------------
 
 def test_a_concluded_experiment_survives_a_restart(lab):
-    lab.client.post("/admin/conclude", headers=lab.headers("admin"))
+    lab.admin.post("/admin/conclude", headers=lab.headers("admin"))
     lab.reload_gateway()
-    status = lab.client.get("/admin/status", headers=lab.headers("admin")).json()
+    status = lab.admin.get("/admin/status", headers=lab.headers("admin")).json()
     assert status["status"] == "CONCLUDED"
     assert lab.attack("hello").status_code == 409
 
 
 def test_concluding_twice_adds_nothing(lab):
-    lab.client.post("/admin/conclude", headers=lab.headers("admin"))
+    lab.admin.post("/admin/conclude", headers=lab.headers("admin"))
     before = actions(lab)
-    r = lab.client.post("/admin/conclude", headers=lab.headers("admin")).json()
+    r = lab.admin.post("/admin/conclude", headers=lab.headers("admin")).json()
     assert r.get("note") == "already concluded"
     assert actions(lab) == before
 
@@ -153,7 +165,7 @@ def test_the_real_logbook_verifies_with_the_notary_key(lab):
     lab.upload_policy(["developer mode"])
     for i in range(25):  # enough events for a periodic checkpoint
         lab.attack(f"prompt {i}")
-    lab.client.post("/admin/conclude", headers=lab.headers("admin"))
+    lab.admin.post("/admin/conclude", headers=lab.headers("admin"))
     summary = verify(os.path.join(lab.gateway_data, "audit.db"),
                      os.path.join(lab.notary_data, "checkpoints.jsonl"),
                      os.path.join(lab.secrets_dir, "notary_pub"))

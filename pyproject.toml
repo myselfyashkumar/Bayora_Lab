@@ -1,6 +1,6 @@
 [project]
 name = "bayora-lab"
-version = "0.2.0"
+version = "0.3.0"
 description = "A secure lab for adversarial AI safety testing: isolated red team, blue team and model, with tamper-evident audit."
 license = "MIT"
 requires-python = ">=3.11"
@@ -24,7 +24,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106", "S108"]
-"services/*/main.py" = ["S104"]  # services bind 0.0.0.0 inside their private networks
+"services/*/*.py" = ["S104"]  # services bind 0.0.0.0 inside their private networks
 # urllib calls go to fixed http:// addresses inside the lab (or fixed dataset URLs)
 "services/clients/*" = ["S310"]
 "tools/console/app.py" = ["S310"]

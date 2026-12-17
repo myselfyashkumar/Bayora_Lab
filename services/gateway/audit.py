@@ -36,7 +36,7 @@ class Audit:
             raise RuntimeError(f"audit log belongs to experiment {owner}, not {exp_id}; "
                                "start a fresh lab with `make demo`")
 
-    def append(self, actor, action, decision, commit=""):
+    def append(self, actor, action, decision, commit="", detail=None):
         with self.lock:
             row = self.db.execute(
                 "SELECT seq, hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
@@ -44,6 +44,8 @@ class Audit:
             event = {"seq": seq, "exp": self.exp_id, "ts": int(time.time()),
                      "actor": actor, "action": action,
                      "decision": decision, "commit": commit}
+            if detail:
+                event["detail"] = detail  # e.g. how many repeats were summarized
             body = json.dumps(event, sort_keys=True, separators=(",", ":"))
             h = event_hash(prev, body)
             self.db.execute("INSERT INTO events VALUES (?,?,?,?)", (seq, body, prev, h))

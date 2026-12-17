@@ -39,7 +39,9 @@ that cannot fail proves nothing.
 | --- | --- |
 | The attack flow, access rules, reply envelope | `services/gateway/main.py` |
 | The logbook | `services/gateway/audit.py`, `tools/verify.py` |
-| Isolation, hardening, networks | `docker-compose.yml` |
+| Isolation, hardening, networks, CPU pinning | `docker-compose.yml` |
+| The seccomp profile | `tools/make_seccomp.py` (then `make seccomp`), never `security/seccomp.json` by hand |
+| Decoys | `services/decoy/` |
 | Blue's defense | `services/defense_runner/`, `services/clients/policy.json` |
 | Attack datasets | `tools/build_datasets.py`, `attacks/` |
 
