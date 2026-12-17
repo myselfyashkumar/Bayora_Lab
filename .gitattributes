@@ -1,0 +1,6 @@
+# Keep every text file with Unix line endings, even when edited on Windows.
+# (Shell scripts and Dockerfiles break with Windows CRLF endings.)
+* text=auto eol=lf
+*.png binary
+*.tar binary
+*.db binary
