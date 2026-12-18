@@ -49,15 +49,30 @@ down:     ## stop and delete containers, networks and volumes
 	docker compose down -v --remove-orphans
 
 COMPOSE_REAL = docker compose -f docker-compose.yml -f docker-compose.ollama.yml
+REAL_MODEL ?= qwen2.5:0.5b
+
+model-pull: ## one time, needs internet: download the real model into the bayora_ollama volume
+	docker volume create bayora_ollama
+	docker run --rm --entrypoint sh -v bayora_ollama:/root/.ollama ollama/ollama \
+	  -c "ollama serve >/dev/null 2>&1 & sleep 5; ollama pull $(REAL_MODEL)"
 
 up-real:  ## start everything with the real model (keeps current keys)
 	$(COMPOSE_REAL) up -d --build
 
+test-real: new up-real warmup  ## fresh experiment on the real model, then the full suite (about 10 minutes)
+	bash tests/run_tests.sh
+
+sidechannel: ## full side-channel study on the running lab (N attacks of each kind, default 40)
+	python3 tools/sidechannel.py --per-class $(or $(N),40)
+
+train:    ## retrain Blue's classifier on the dev split -> services/blue_tools/defense_model.json
+	python3 tools/train_defense.py
+
 demo-real: new up-real  ## new experiment + real model
 	@echo "Real-model lab running. Next: make warmup, make measure, make test"
 
-warmup:   ## load the model into memory so the first reply is not slow
-	docker compose exec -T model python -c "import httpx; print(httpx.post('http://127.0.0.1:8002/generate', json={'prompt':'hello'}, timeout=180).json())"
+warmup:   ## wait for the real model to start and load it into memory (up to 3 minutes)
+	docker compose exec -T model python - < tools/warmup.py
 
 measure:  ## time the model and print a safe REPLY_DEADLINE_S
 	docker compose exec -T model python - < tools/measure_model.py
@@ -77,4 +92,4 @@ datasets: ## download public datasets and build attacks/*.jsonl (needs internet)
 score:    ## score Blue's policy (add E2E=20 to also test the full path)
 	python3 tools/score.py $(if $(E2E),--e2e $(E2E),)
 
-.PHONY: new up test unit lint suite alerts seccomp demo showcase report serve publish down up-real demo-real warmup measure datasets score
+.PHONY: new up test unit lint suite alerts seccomp model-pull test-real sidechannel train demo showcase report serve publish down up-real demo-real warmup measure datasets score

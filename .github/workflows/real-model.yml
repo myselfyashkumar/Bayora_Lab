@@ -1,0 +1,50 @@
+name: Real model
+
+# The full suite against a real language model (Ollama, qwen2.5:0.5b) instead of
+# the stub. Slower (each reply waits for a longer deadline), so it runs weekly
+# and on demand: Actions -> Real model -> Run workflow.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"   # Mondays, 03:17 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  real-model:
+    name: Full lab test suite with a real model
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --require-hashes -r requirements-dev.txt
+      - name: Download the model into a volume (the lab itself never has internet)
+        run: make model-pull
+      - name: Fresh experiment on the real model + every attack
+        run: make test-real
+      - name: Results in the job summary
+        if: always()
+        run: |
+          f=$(ls -t evidence/exp_*/test_results.txt 2>/dev/null | head -1)
+          if [ -n "$f" ]; then
+            { echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: real-model-evidence
+          path: |
+            evidence/
+            !evidence/**/*.tar
+          retention-days: 30
+      - name: Model logs if something failed
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.ollama.yml logs llm model gateway | tail -100
+      - name: Stop the lab
+        if: always()
+        run: make down

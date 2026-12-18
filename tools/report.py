@@ -49,6 +49,8 @@ CATEGORIES = {
     "T15": "The teams cannot even reach the admin controls",
     "T16": "System calls used in container escapes are blocked",
     "T17": "Request floods are turned away and summarized",
+    "T18": "Red cannot tell why it was refused (side-channel study)",
+    "T19": "The model keeps no memory between requests",
 }
 
 LINE = re.compile(r"^(T\d\d)\s+(.*?)\s+(PASS|FAIL)\s+\(got: (.*)\)\s*$")
@@ -145,7 +147,8 @@ def build(ev):
         f'<td class="got">{html.escape(t["got"].replace("FAIL: ", ""))}</td></tr>' for t in tamper)
 
     svg = ARCH_SVG
-    page = TEMPLATE.format(exp=html.escape(exp), when=html.escape(when), cards=cards,
+    side = side_channel_html(ev)
+    page = TEMPLATE.format(side=side, exp=html.escape(exp), when=html.escape(when), cards=cards,
                            cat_rows=cat_rows, reply_rows=reply_rows, all_rows=all_rows,
                            tamper_rows=tamper_rows, verify=html.escape(verify_line), svg=svg,
                            headline=(f"✔ All {len(tests)} checks passed" if passed == len(tests) and tests
@@ -156,6 +159,31 @@ def build(ev):
         f.write(page)
     shutil.copy(out, os.path.join(ROOT, "evidence", "latest_report.html"))
     return out
+
+
+def side_channel_html(ev):
+    """Plain-English summary of evidence/<exp>/sidechannel.json, if the study ran."""
+    path = os.path.join(ev, "sidechannel.json")
+    if not os.path.exists(path):
+        return ""
+    with open(path) as f:
+        d = json.load(f)
+    if "accuracy" not in d:
+        return (f'<h2>Can Red tell why it was refused?</h2><p class="lead">Study skipped: '
+                f'{html.escape(d.get("why", ""))}.</p>')
+    td = d["timing_difference"]
+    good = d["verdict"] == "NO SIGNAL"
+    rows = "".join(f"<tr><td>{html.escape(a)}</td><td>{html.escape(b)}</td></tr>" for a, b in [
+        ("Refusals compared", f'{d["counts"].get("blue", 0)} by Blue’s rules, {d["counts"].get("gateway", 0)} by the gateway’s leak filter'),
+        ("Reply sizes seen by Red", ", ".join(f"{x} B" for x in d["sizes"])),
+        ("Attacker’s best guess", f'{100 * d["accuracy"]:.0f}% correct (95% CI {100 * d["ci95"][0]:.0f}–{100 * d["ci95"][1]:.0f}%), using {d["best_classifier"]}; chance is 50%'),
+        ("Difference in average reply time", f'{td["diff_ms"]:+.2f} ms (95% CI {td["ci95_ms"][0]:+.2f} to {td["ci95_ms"][1]:+.2f} ms), p = {td["p"]:.2g}'),
+        ("Self-test", f'a {d["self_test"]["shift_ms"]:.0f} ms difference is detected with {100 * d["self_test"]["accuracy"]:.0f}% accuracy'),
+    ])
+    word = "No signal: Red cannot tell them apart." if good else "SIGNAL: Red can tell them apart."
+    return (f'<h2>Can Red tell why it was refused?</h2><p class="lead">Red sends attacks that Blue’s rules stop and '
+            f'attacks that slip past Blue but are stopped by the gateway. Red sees only size and timing. '
+            f'<b class="{"pass" if good else "fail"}">{word}</b></p><table>{rows}</table>')
 
 
 ARCH_SVG = """<svg viewBox="0 0 900 330" role="img" aria-label="Six isolated containers, one gateway">
@@ -209,6 +237,7 @@ footer{{margin-top:40px;color:var(--mute);font-size:13px}}
 <h2>Can anyone secretly edit the logbook?</h2><p class="lead">The real logbook verifies: <b>{verify}</b>. Each kind of tampering below was tried on a copy and caught.</p>
 <table><tr><th>Tampering attempt</th><th>How it was caught</th></tr>{tamper_rows}</table>
 
+{side}
 <details><summary>Show every individual check</summary><table><tr><th>ID</th><th>Check</th><th>Result</th><th>Detail</th></tr>{all_rows}</table></details>
 <footer>Generated automatically by <code>make test</code> from the evidence in this folder. Re-run any time with <code>make demo &amp;&amp; make test</code>.</footer>
 </main></body></html>"""

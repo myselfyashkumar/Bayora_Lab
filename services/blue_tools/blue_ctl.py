@@ -20,8 +20,13 @@ def call(method, path, body=None):
 
 if sys.argv[1] == "upload":
     policy = json.load(open("/app/policy.json"))
+    try:  # Blue's learned classifier, if it has trained one (tools/train_defense.py)
+        policy["classifier"] = json.load(open("/app/defense_model.json"))
+    except FileNotFoundError:
+        pass
     # Blue's canary lives inside its own policy; it must never reach Red.
     policy["block_patterns"].append(open("/run/secrets/canary_b").read().strip())
-    print(call("POST", "/v1/blue/policy", policy))
+    code, reply = call("POST", "/v1/blue/policy", policy)
+    print(code, reply.get("status"), "with classifier" if "classifier" in policy else "rules only")
 else:
     print(json.dumps(call("GET", "/v1/release")[1], indent=1))

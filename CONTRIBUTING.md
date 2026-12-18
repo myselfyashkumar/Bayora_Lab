@@ -42,7 +42,8 @@ that cannot fail proves nothing.
 | Isolation, hardening, networks, CPU pinning | `docker-compose.yml` |
 | The seccomp profile | `tools/make_seccomp.py` (then `make seccomp`), never `security/seccomp.json` by hand |
 | Decoys | `services/decoy/` |
-| Blue's defense | `services/defense_runner/`, `services/clients/policy.json` |
+| Blue's defense | `services/defense_runner/` (runner and `features.py`), `services/blue_tools/policy.json`, `tools/train_defense.py` (then `make train`; never look at the test split while tuning) |
+| Side-channel study | `tools/sidechannel.py` |
 | Attack datasets | `tools/build_datasets.py`, `attacks/` |
 
 ## Dependencies

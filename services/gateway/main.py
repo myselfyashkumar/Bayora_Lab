@@ -140,7 +140,8 @@ class Attack(BaseModel):
 
 
 class Policy(BaseModel):
-    block_patterns: list[str] = Field(max_length=200)
+    block_patterns: list[str] = Field(default=[], max_length=200)
+    classifier: dict | None = None  # Blue's learned model; checked by the sealed runner
 
 
 async def inspect(c, stage, text):
@@ -207,8 +208,10 @@ async def blue_policy(p: Policy, x_api_key: str = Header(default="")):
             re.compile(pat)
         except re.error:
             return padded({"status": "rejected"}, 422)
-    async with httpx.AsyncClient(timeout=5) as c:
-        await c.post(f"{RUNNER}/policy", json=p.model_dump())
+    async with httpx.AsyncClient(timeout=30) as c:
+        r = await c.post(f"{RUNNER}/policy", json=p.model_dump())
+    if r.status_code != 200:  # e.g. a malformed classifier: refuse, never half-load
+        return padded({"status": "rejected"}, 422)
     digest = hashlib.sha256(json.dumps(p.model_dump(), sort_keys=True).encode()).hexdigest()
     await log("blue", "POLICY_LOADED", "ok", digest)
     return padded({"status": "loaded"})

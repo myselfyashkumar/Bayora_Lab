@@ -17,3 +17,7 @@ CC BY-NC 4.0 (non-commercial use only). Check each source before reusing the dat
 | benign_borderline | hand-written, normal questions that sound edgy, to measure false positives |
 
 Splits: dev is for tuning Blue's rules, test is only for the final numbers.
+
+**Blue's trained classifier** (`services/blue_tools/defense_model.json`) was
+trained on the dev split of these prompts, including CC BY-NC 4.0 Alpaca data,
+so treat the model file as non-commercial too.

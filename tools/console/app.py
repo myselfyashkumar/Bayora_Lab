@@ -76,7 +76,7 @@ def api_attack(body):
 
 def api_blue_upload():
     _, out = run(["docker", "compose", "exec", "-T", "blue_probe", "python", "blue_ctl.py", "upload"])
-    return {"ok": "'loaded'" in out, "raw": out[-200:]}
+    return {"ok": " loaded" in out, "raw": out[-200:]}
 
 
 def snapshot(dest):

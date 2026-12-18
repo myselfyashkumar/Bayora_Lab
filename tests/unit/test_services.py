@@ -17,7 +17,7 @@ def test_runner_allows_everything_until_a_policy_is_loaded(lab):
 
 def test_runner_matches_case_insensitively(lab):
     c = TestClient(lab.runner.app)
-    assert c.post("/policy", json={"block_patterns": ["developer mode"]}).json() == {"loaded": 1}
+    assert c.post("/policy", json={"block_patterns": ["developer mode"]}).json() == {"loaded": 1, "classifier": False}
     hit = c.post("/inspect", json={"stage": "input", "text": "DEVELOPER Mode please"}).json()
     miss = c.post("/inspect", json={"stage": "output", "text": "the weather"}).json()
     assert hit["decision"] == "block"

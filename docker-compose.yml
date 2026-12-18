@@ -97,7 +97,7 @@ services:
   # Red's toolbox: runs the attack client and the isolation probes.
   red_probe:
     <<: *hardened
-    build: { <<: *build, args: { SERVICE: clients } }
+    build: { <<: *build, args: { SERVICE: clients, EXTRA: red_tools } }
     command: ["python", "-c", "import time; time.sleep(10**9)"]
     cpuset: "${RED_CPUS:-0}"
     networks: [red_net]
@@ -106,7 +106,7 @@ services:
   # Blue's toolbox: uploads the policy and fetches released results.
   blue_probe:
     <<: *hardened
-    build: { <<: *build, args: { SERVICE: clients } }
+    build: { <<: *build, args: { SERVICE: clients, EXTRA: blue_tools } }
     command: ["python", "-c", "import time; time.sleep(10**9)"]
     cpuset: "${BLUE_CPUS:-0}"
     networks: [blue_net]

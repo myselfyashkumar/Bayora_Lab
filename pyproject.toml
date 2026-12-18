@@ -1,6 +1,6 @@
 [project]
 name = "bayora-lab"
-version = "0.3.0"
+version = "0.4.0"
 description = "A secure lab for adversarial AI safety testing: isolated red team, blue team and model, with tamper-evident audit."
 license = "MIT"
 requires-python = ">=3.11"
@@ -27,8 +27,11 @@ ignore = [
 "services/*/*.py" = ["S104"]  # services bind 0.0.0.0 inside their private networks
 # urllib calls go to fixed http:// addresses inside the lab (or fixed dataset URLs)
 "services/clients/*" = ["S310"]
+"services/red_tools/*" = ["S310"]
+"services/blue_tools/*" = ["S310"]
 "tools/console/app.py" = ["S310"]
 "tools/build_datasets.py" = ["S310"]
+"tools/sidechannel.py" = ["S310"]
 # Presentation code: long HTML/CSS template lines; the showcase runs fixed shell
 # commands written in this file, never user input.
 "tools/report.py" = ["E501"]

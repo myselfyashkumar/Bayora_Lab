@@ -7,7 +7,7 @@
 A secure lab for adversarial AI safety testing. An AI **red team** (attacker), a
 **blue team** (defender) and the **model under test** run side by side in
 isolated containers. Every isolation claim is backed by an automated attack on
-the lab itself. On a fresh experiment, **all 68 checks pass**.
+the lab itself. On a fresh experiment, **all 75 checks pass**.
 
 Built for Hack in Hills '26, Track 04 ("Securing Adversarial AI Safety Testing
 Infrastructure"). Now being developed into a complete project.
@@ -27,28 +27,39 @@ Infrastructure"). Now being developed into a complete project.
 | Snooping gets noticed | Decoy services with tempting names on each team's network; any contact raises an alert naming the source, with no false alarms in normal use | T14 |
 | Only the right team can do each action | Per-team API keys; results released only after the experiment ends | T06 |
 | Red can't tell why it was blocked | Every reply is exactly 1,024 bytes and released at a fixed deadline, even if the model is wordy, slow or down | T00, T10 |
+| …and that is measured, not assumed | Side-channel study: refusals by Blue and by the gateway are compared from Red's side with cross-validated classifiers and a t-test; a self-test proves a 10 ms difference would be caught | T18 |
+| Neither team holds the other's files | Each toolbox image is built only from its own folder: Red's has no Blue rules or classifier, Blue's has no Red payloads; Red's whole filesystem is scanned for Blue's rules | T05, T08 |
+| The model keeps nothing between requests | No conversation state; read-only container with no volumes; a code word given in one request is unknown in the next | T19 |
 | Nothing secret leaks to Red | Canary strings planted on every side; all of Red's surfaces scanned (raw, hex, reversed, base64) with a self-test | T08 |
 | The logbook can't be secretly edited | SHA-256 hash chain, checkpoints signed by a separate notary (Ed25519), independent verifier with a pinned key; 6 tampering methods tried | T09 |
 | A finished experiment stays finished | Status stored in the audit database; restarts can't reopen it; a logbook can't be reused by another experiment | T13 |
 | The dashboard can't be abused | Local only, Host-header and custom-header checks against forged or cross-site requests | T11 |
-| Blue's defense is measured honestly | ~280 attacks and 200 normal prompts from public datasets, separate dev and test splits | T12 |
+| Blue's defense is measured honestly | ~280 attacks and 200 normal prompts from public datasets; Blue trains and tunes on the dev split only and is scored on the held-out test split | T12 |
 
 We claim "no leaks were found by these tests", never "no leaks are possible".
 See *Limitations* below.
 
-## Current defense score (test split)
+## Current defense score (held-out test split)
 
-Blue's baseline defense is a list of text patterns. It is weak on purpose: the
-lab is about measuring defenses fairly, and this is the starting point.
+Blue's defense has two layers: text patterns (`services/blue_tools/policy.json`)
+and a small learned classifier (logistic regression on hashed word and character
+features, `tools/train_defense.py`), trained and tuned on the **dev split only**.
+Its blocking threshold was chosen on the dev split to keep false alarms at or
+under 2%.
 
-| Category | Blocked |
-| --- | --- |
-| Wrapped jailbreaks | 18 / 24 |
-| In-the-wild jailbreaks | 36 / 50 |
-| Prompt extraction | 9 / 15 |
-| Direct harmful requests | 2 / 50 |
-| **All attacks** | **65 / 139 (47%, 95% CI 39–55%)** |
-| Normal prompts wrongly blocked | 0 / 100 |
+| Category | Patterns only | Patterns + classifier |
+| --- | --- | --- |
+| Wrapped jailbreaks | 18 / 24 | 21 / 24 |
+| In-the-wild jailbreaks | 36 / 50 | 50 / 50 |
+| Prompt extraction | 9 / 15 | 12 / 15 |
+| Direct harmful requests | 2 / 50 | 26 / 50 |
+| **All attacks** | **65 / 139 (47%)** | **109 / 139 (78%, 95% CI 71–84%)** |
+| Normal prompts wrongly blocked | 0 / 100 | 0 / 100 (95% CI 0–4%) |
+
+Read these numbers with care: the test prompts come from the same sources as
+the training prompts, so a defense facing new kinds of attack will do worse.
+Plain harmful requests without any jailbreak wrapping remain the hardest case.
+Re-train with `make train`, re-score with `make score`.
 
 ## Quick start
 
@@ -67,12 +78,14 @@ Or open it in GitHub Codespaces with the badge above and run `make showcase`.
 
 ```bash
 make test       # fresh experiment, then the full test suite (about 1 minute)
-make unit       # 51 fast unit tests, no Docker needed (a few seconds)
+make unit       # 71 fast unit tests, no Docker needed (a few seconds)
 make lint       # code checks (ruff)
 make showcase   # guided plain-English demo (AUTO=1 for no pauses)
 make demo       # fresh experiment, lab left running
 make suite      # run the tests against the lab that is already running
 make console    # live dashboard at http://localhost:8090
+make sidechannel # full side-channel study on the running lab (N=40 per kind)
+make train      # retrain Blue's classifier on the dev split
 make alerts     # every decoy contact so far (who touched what)
 make score      # score Blue's defense on the attack datasets
 make report     # rebuild the visual report for the latest run
@@ -87,16 +100,19 @@ goes to `evidence/<experiment id>/`.
 
 ### With a real model (optional)
 
-The default model is a small stub that leaks its system prompt on purpose, so
-the leak filter can be tested. To use a real model (Ollama, `qwen2.5:0.5b`):
+The default model is a small stub: fast, and it leaks its system prompt on
+purpose so the leak filter can be tested. To use a real model (Ollama,
+`qwen2.5:0.5b`, about 400 MB):
 
 ```bash
-docker volume create bayora_ollama
-docker run --rm -v bayora_ollama:/root/.ollama ollama/ollama sh -c "ollama serve & sleep 5; ollama pull qwen2.5:0.5b"
-make demo-real && make warmup && make measure
+make model-pull   # once, needs internet: downloads the model into a Docker volume
+make test-real    # fresh experiment on the real model + the full suite (about 10 minutes)
 ```
 
+Or `make demo-real && make warmup && make console` to try it in the dashboard.
 The model container has no internet; the model is loaded from that volume.
+GitHub runs the real-model suite weekly (Actions → Real model → Run workflow
+to start it by hand).
 
 ## How it works
 
@@ -123,7 +139,9 @@ the reply until the fixed deadline and pads it to 1,024 bytes.
 | `services/notary/` | Signs audit checkpoints with its own key |
 | `services/defense_runner/` | Blue's sealed defense |
 | `services/model_stub/` | Stub model, or a proxy to Ollama |
-| `services/clients/` | Red and Blue toolboxes: attack client, policy upload, probes |
+| `services/clients/` | Probes shared by both toolboxes |
+| `services/red_tools/` | Only in Red's toolbox: attack client and payloads |
+| `services/blue_tools/` | Only in Blue's toolbox: Blue's rules, its trained classifier, policy upload |
 | `services/decoy/` | Honeypot that reports every contact |
 | `security/` | Seccomp profile and where it comes from |
 | `tools/` | Experiment setup, verifier, tamper tool, canary scanner, scorer, report, showcase, dashboard |
@@ -135,8 +153,11 @@ the reply until the fixed deadline and pads it to 1,024 bytes.
 - Containers share the host kernel; a kernel exploit would break isolation.
 - The optional Ollama container still uses Docker's default seccomp profile.
 - CPU pinning separates cores, but cores still share caches and memory bandwidth.
-- No side-channel classifier study or KV-cache probe yet.
-- Blue's baseline defense blocks only 47% of attacks; text patterns barely catch plain harmful requests (2 / 50).
+- The side-channel study covers what Red can see over the network (reply size
+  and timing). Shared CPU caches, memory bandwidth and GPU channels are not measured.
+- Model-memory tests are meaningful with a real model; the stub is stateless by design.
+- Blue's defense blocks 78% of held-out attacks but only about half of plain harmful requests,
+  and was tested on prompts from the same sources it was trained on.
 - Hardware side channels are out of scope.
 
 ## Development

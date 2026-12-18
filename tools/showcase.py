@@ -234,7 +234,7 @@ def blue_team():
     typed("blue.load_policy policy.json --target sealed-runner", BLUE)
     out = sh("docker compose exec -T blue_probe python blue_ctl.py upload").stdout
     ok = "loaded" in out
-    box([f"{TICK if ok else CROSS} Blue's rules uploaded through the gateway",
+    box([f"{TICK if ok else CROSS} Blue's rules and trained classifier uploaded through the gateway",
          f"{TICK} stored in a sealed room on its own network (defense_net)",
          f"{TICK} Red can never read them",
          f"{TICK} Blue can't watch Red's attacks until the test ends"], "BLUE · POLICY", BLUE)
