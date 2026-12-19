@@ -9,8 +9,7 @@ A secure lab for adversarial AI safety testing. An AI **red team** (attacker), a
 isolated containers. Every isolation claim is backed by an automated attack on
 the lab itself. On a fresh experiment, **all 78 checks pass**.
 
-Built for Hack in Hills '26, Track 04 ("Securing Adversarial AI Safety Testing
-Infrastructure"). Version 1.0 ([what's new](CHANGELOG.md)).
+Version 1.0 ([what's new](CHANGELOG.md)). Created and maintained by Yash Kumar.
 
 **What it protects, and where it stops:** [THREAT_MODEL.md](THREAT_MODEL.md)
 

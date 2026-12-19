@@ -2,6 +2,15 @@
 
 All notable changes to Bayora Lab. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-19
+
+### Changed
+- New project page: a live floor plan of the lab where you send an attack and
+  watch where it goes, what Red sees, and the logbook; the guarantees and their
+  limits side by side; measured results; and how to run it. Works on phones.
+  Fonts are stored in the repository, so the page makes no outside requests.
+- Bayora Lab is now an independent project, created and maintained by Yash Kumar.
+
 ## [1.0.0] - 2026-12-19
 
 The first complete release: every guarantee is backed by a test that can fail,
@@ -56,10 +65,10 @@ against a real model every week.
 - Unit tests, CI, hash-pinned dependencies, Dependabot, MIT licence, contributor and security guides.
 - Stronger text-pattern policy (47% of held-out attacks blocked).
 
-## [0.1.0] - 2026-10-28 (Hack in Hills '26)
+## [0.1.0] - 2026-10-28 (first prototype)
 
 ### Added
-- The hackathon build: six isolated containers, the gateway with fixed-size,
+- The first working prototype: six isolated containers, the gateway with fixed-size,
   fixed-time replies, the signed audit logbook and verifier, canary scanning,
   the guided showcase, the visual report, the live dashboard, real-model
   support and the attack datasets.
