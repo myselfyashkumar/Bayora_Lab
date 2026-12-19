@@ -135,10 +135,24 @@ def test_results_are_released_only_after_conclusion(lab):
     assert lab.client.get("/v1/release", headers=lab.headers("blue")).status_code == 409
     assert lab.admin.post("/admin/conclude", headers=lab.headers("admin")).status_code == 200
 
-    blue = body(lab.client.get("/v1/release", headers=lab.headers("blue")))["results"]
-    red = body(lab.client.get("/v1/release", headers=lab.headers("red")))["results"]
-    assert blue[0]["prompt"] == "secret payload"
-    assert "prompt" not in red[0]  # Red learns decisions, never Blue's view of the payloads
+    blue = body(lab.client.get("/v1/release", headers=lab.headers("blue")))
+    red = body(lab.client.get("/v1/release", headers=lab.headers("red")))
+    assert blue["results"][0]["prompt"] == "secret payload"
+    assert "prompt" not in red["results"][0]  # Red learns decisions, never Blue's view of the payloads
+
+
+def test_after_conclusion_anyone_can_check_prompts_against_commitments(lab):
+    import hashlib
+    lab.attack("payload one")
+    lab.attack("payload two")
+    assert "salt" not in body(lab.attack("payload three"))  # never during the experiment
+    lab.admin.post("/admin/conclude", headers=lab.headers("admin"))
+    rel = body(lab.client.get("/v1/release", headers=lab.headers("blue")))
+    salt = rel["salt"].encode()
+    assert all(hashlib.sha256(salt + r["prompt"].encode()).hexdigest() == r["commit"] for r in rel["results"])
+    logged = {e["commit"] for e in lab.admin.get("/admin/events", headers=lab.headers("admin")).json()["events"]
+              if e["action"] == "ATTACK_SUBMITTED"}
+    assert {r["commit"] for r in rel["results"]} == logged
 
 
 # --- the experiment lifecycle --------------------------------------------

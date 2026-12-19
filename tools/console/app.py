@@ -6,6 +6,7 @@ reads Blue's policy and never joins a lab network. Standard library only.
 
   python3 tools/console/app.py     ->  http://localhost:8090
 """
+import glob
 import json
 import os
 import shutil
@@ -52,6 +53,41 @@ def api_events(after):
         return {"exp": secret("exp_id"), "status": data["status"], "events": data["events"]}
     except Exception as e:
         return {"error": f"Lab not reachable ({type(e).__name__}). Start it with: make demo-real"}
+
+
+def api_insights():
+    """Read-only summary for the 'Lab watch' panel: decoy alerts, Blue's latest
+    defense score, and the latest side-channel verdict. Nothing here is secret
+    to the operator; none of it is reachable by Red or Blue."""
+    out = {"alerts": [], "alert_count": 0, "score": None, "sidechannel": None}
+    try:
+        _, logs = run(["docker", "compose", "logs", "--no-log-prefix", "decoy_red", "decoy_blue"], timeout=15)
+        alerts = []
+        for line in logs.splitlines():
+            if '"decoy_contact"' in line:
+                try:
+                    a = json.loads(line[line.index("{"):])
+                    alerts.append({k: a.get(k) for k in ("decoy", "port", "from", "ts")})
+                except ValueError:
+                    pass
+        out["alert_count"], out["alerts"] = len(alerts), alerts[-20:][::-1]
+    except (OSError, subprocess.SubprocessError):
+        out["alerts_error"] = "Could not read the decoys' logs (is the lab running?)"
+    try:
+        with open(os.path.join(ROOT, "evidence", "latest_score.json")) as f:
+            out["score"] = json.load(f)
+    except (OSError, ValueError):
+        pass
+    runs = sorted(glob.glob(os.path.join(ROOT, "evidence", "exp_*", "sidechannel.json")), key=os.path.getmtime)
+    if runs:
+        try:
+            with open(runs[-1]) as f:
+                d = json.load(f)
+            out["sidechannel"] = {k: d.get(k) for k in ("verdict", "accuracy", "ci95", "counts", "timing_difference")}
+            out["sidechannel"]["exp"] = os.path.basename(os.path.dirname(runs[-1]))
+        except (OSError, ValueError):
+            pass
+    return out
 
 
 def api_attack(body):
@@ -152,6 +188,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, f.read(), "text/html; charset=utf-8")
         if url.path == "/api/events":
             return self.reply(200, api_events(parse_qs(url.query).get("after", ["-1"])[0]))
+        if url.path == "/api/insights":
+            return self.reply(200, api_insights())
         self.reply(404, {"error": "not found"})
 
     def do_POST(self):

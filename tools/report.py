@@ -225,7 +225,7 @@ footer{{margin-top:40px;color:var(--mute);font-size:13px}}
 <header><div><h1>Bayora Lab <span>·</span> Test Report</h1><div class="sub">Experiment {exp} · {when} · fresh keys and secrets for this run</div></div><div class="{badge_cls}">{headline}</div></header>
 <div class="cards">{cards}</div>
 
-<h2>How the lab is built</h2><p class="lead">Six containers, each on its own private network with no internet. The gateway is the only door between them.</p>
+<h2>How the lab is built</h2><p class="lead">Six main containers (plus a decoy on each team's network), each on its own private network with no internet. The gateway is the only door between them.</p>
 <div class="arch">{svg}</div>
 
 <h2>We attacked our own system</h2><p class="lead">Every check below tries to break the isolation. A tick means the attack was stopped.</p>

@@ -50,23 +50,24 @@ a{color:var(--green)}
   <p class="lead">A working lab where an AI red team, a blue team and the model under test run side by side, and every isolation claim is proven by an attack that fails.</p>
   <p class="sub">Isolate. Attack. Prove.</p>
 
-  <div class="prompt mono"><b>bayora ❯</b> make test &nbsp;→&nbsp; 75 of 75 checks pass · 0 secrets leaked · tampering caught</div>
+  <div class="prompt mono"><b>bayora ❯</b> make test &nbsp;→&nbsp; 78 of 78 checks pass · 0 secrets leaked · tampering caught</div>
 
   <div class="btns">
     <a class="btn primary" href="https://codespaces.new/myselfyashkumar/Bayora_Lab">▶ Run it in your browser</a>
     <a class="btn ghost" href="report.html">View the latest test report</a>
     <a class="btn ghost" href="https://github.com/myselfyashkumar/Bayora_Lab">Source code on GitHub</a>
+    <a class="btn ghost" href="https://github.com/myselfyashkumar/Bayora_Lab/blob/main/THREAT_MODEL.md">What it protects, and where it stops</a>
   </div>
 
   <div class="stats">
-    <div class="stat"><div class="n">75/75</div><div class="t">checks pass on every fresh experiment</div></div>
+    <div class="stat"><div class="n">78/78</div><div class="t">checks pass on every fresh experiment</div></div>
     <div class="stat"><div class="n">0</div><div class="t">secrets leaked to the Red team</div></div>
     <div class="stat"><div class="n">6/6</div><div class="t">ways of secretly editing the logbook, all caught</div></div>
     <div class="stat"><div class="n">1024 B</div><div class="t">every reply the same size and timing, so Red can't tell why it was blocked</div></div>
   </div>
 
   <h2>How it works</h2>
-  <p class="note">Six containers, each on its own private network with no internet. The gateway is the only door between them.</p>
+  <p class="note">Six main containers (plus a decoy on each team's network), each on its own private network with no internet. The gateway is the only door between them.</p>
   <div class="arch">
 <svg viewBox="0 0 900 330" role="img" aria-label="Six isolated containers, one gateway">
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a94a6"/></marker></defs>
@@ -89,7 +90,7 @@ a{color:var(--green)}
     <div class="mod"><b class="mono" style="color:var(--blue)">BLUE TEAM</b><span>Blue's secret rules go into a sealed room that Red can never read.</span></div>
     <div class="mod"><b class="mono" style="color:var(--red)">RED TEAM</b><span>Red attacks the model. Blocked replies look identical, whatever stopped them.</span></div>
     <div class="mod"><b class="mono" style="color:var(--red)">BREAKOUT</b><span>Red tries to escape: other rooms, the admin controls, the internet, its own files, kernel tricks. All blocked, and a decoy catches it snooping.</span></div>
-    <div class="mod"><b class="mono" style="color:var(--amber)">ATTACK SUITE</b><span>75 automated checks on our own system, across 20 categories.</span></div>
+    <div class="mod"><b class="mono" style="color:var(--amber)">ATTACK SUITE</b><span>78 automated checks on our own system, across 20 categories.</span></div>
     <div class="mod"><b class="mono" style="color:var(--purple)">AUDIT</b><span>A chained logbook signed by an independent notary. Change one entry and it's caught.</span></div>
     <div class="mod"><b class="mono" style="color:var(--green)">VERDICT</b><span>Final score, plus a visual report generated from the evidence.</span></div>
   </div>

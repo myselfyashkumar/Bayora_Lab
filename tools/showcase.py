@@ -20,7 +20,7 @@ from report import CATEGORIES, PROMPT_LABELS, build  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUTO = "--auto" in sys.argv
-VERSION = "1.0"
+VERSION = "1.0.0"
 
 # ---------------------------------------------------------------- colours
 def c256(n):

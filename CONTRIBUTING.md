@@ -31,7 +31,8 @@ All three must pass. CI runs the same three on every pull request.
 2. a check in `tests/run_tests.sh` that attacks the running lab.
 
 Then break your own code on purpose and make sure the new test fails. A test
-that cannot fail proves nothing.
+that cannot fail proves nothing. Finally, add the guarantee to the table in
+[THREAT_MODEL.md](THREAT_MODEL.md), with its tests and when it fails.
 
 ## Where things live
 
@@ -55,3 +56,13 @@ regenerate the lock file (`pip install pip-tools` first):
 pip-compile --generate-hashes --strip-extras -o services/requirements.txt services/requirements.in
 pip-compile --generate-hashes --strip-extras -o requirements-dev.txt requirements-dev.in
 ```
+
+## Making a release
+
+1. Add a section for the new version at the top of `CHANGELOG.md`, and set the
+   same version in `pyproject.toml`.
+2. Run `make lint && make unit && make test` and commit.
+3. Tag and push: `git tag -a v1.2.3 -m "Bayora Lab 1.2.3" && git push origin v1.2.3`.
+
+GitHub then creates the release with that version's notes from the changelog
+(`.github/workflows/release.yml`).

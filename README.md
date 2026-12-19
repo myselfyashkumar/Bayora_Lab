@@ -7,10 +7,12 @@
 A secure lab for adversarial AI safety testing. An AI **red team** (attacker), a
 **blue team** (defender) and the **model under test** run side by side in
 isolated containers. Every isolation claim is backed by an automated attack on
-the lab itself. On a fresh experiment, **all 75 checks pass**.
+the lab itself. On a fresh experiment, **all 78 checks pass**.
 
 Built for Hack in Hills '26, Track 04 ("Securing Adversarial AI Safety Testing
-Infrastructure"). Now being developed into a complete project.
+Infrastructure"). Version 1.0 ([what's new](CHANGELOG.md)).
+
+**What it protects, and where it stops:** [THREAT_MODEL.md](THREAT_MODEL.md)
 
 **Project page:** https://myselfyashkumar.github.io/Bayora_Lab/
 
@@ -26,6 +28,7 @@ Infrastructure"). Now being developed into a complete project.
 | The teams can't touch the admin controls | Admin API is a separate listener bound only to the host-facing network; no admin routes, docs or API schema on the team API | T15 |
 | Snooping gets noticed | Decoy services with tempting names on each team's network; any contact raises an alert naming the source, with no false alarms in normal use | T14 |
 | Only the right team can do each action | Per-team API keys; results released only after the experiment ends | T06 |
+| Blue can't see Red's attacks early, and the released ones are the real ones | The log holds only salted fingerprints of prompts; at the end the salt is released and every prompt is checked against its fingerprint | T06 |
 | Red can't tell why it was blocked | Every reply is exactly 1,024 bytes and released at a fixed deadline, even if the model is wordy, slow or down | T00, T10 |
 | …and that is measured, not assumed | Side-channel study: refusals by Blue and by the gateway are compared from Red's side with cross-validated classifiers and a t-test; a self-test proves a 10 ms difference would be caught | T18 |
 | Neither team holds the other's files | Each toolbox image is built only from its own folder: Red's has no Blue rules or classifier, Blue's has no Red payloads; Red's whole filesystem is scanned for Blue's rules | T05, T08 |
@@ -34,6 +37,7 @@ Infrastructure"). Now being developed into a complete project.
 | The logbook can't be secretly edited | SHA-256 hash chain, checkpoints signed by a separate notary (Ed25519), independent verifier with a pinned key; 6 tampering methods tried | T09 |
 | A finished experiment stays finished | Status stored in the audit database; restarts can't reopen it; a logbook can't be reused by another experiment | T13 |
 | The dashboard can't be abused | Local only, Host-header and custom-header checks against forged or cross-site requests | T11 |
+| You can see what is happening | Live dashboard: logbook events, decoy alerts, Blue's score and the side-channel verdict | T11 |
 | Blue's defense is measured honestly | ~280 attacks and 200 normal prompts from public datasets; Blue trains and tunes on the dev split only and is scored on the held-out test split | T12 |
 
 We claim "no leaks were found by these tests", never "no leaks are possible".
@@ -78,7 +82,7 @@ Or open it in GitHub Codespaces with the badge above and run `make showcase`.
 
 ```bash
 make test       # fresh experiment, then the full test suite (about 1 minute)
-make unit       # 71 fast unit tests, no Docker needed (a few seconds)
+make unit       # 75 fast unit tests, no Docker needed (a few seconds)
 make lint       # code checks (ruff)
 make showcase   # guided plain-English demo (AUTO=1 for no pauses)
 make demo       # fresh experiment, lab left running
@@ -150,6 +154,8 @@ the reply until the fixed deadline and pads it to 1,024 bytes.
 
 ## Limitations
 
+The short list; [THREAT_MODEL.md](THREAT_MODEL.md) has all of them, with what would reduce each.
+
 - Containers share the host kernel; a kernel exploit would break isolation.
 - The optional Ollama container still uses Docker's default seccomp profile.
 - CPU pinning separates cores, but cores still share caches and memory bandwidth.
@@ -158,7 +164,8 @@ the reply until the fixed deadline and pads it to 1,024 bytes.
 - Model-memory tests are meaningful with a real model; the stub is stateless by design.
 - Blue's defense blocks 78% of held-out attacks but only about half of plain harmful requests,
   and was tested on prompts from the same sources it was trained on.
-- Hardware side channels are out of scope.
+- Decoy alerts are kept in container logs, not in the signed logbook.
+- The lab's operator and the host are trusted: anyone with Docker access on the host controls the lab.
 
 ## Development
 

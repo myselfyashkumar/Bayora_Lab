@@ -237,9 +237,12 @@ async def release(x_api_key: str = Header(default="")):
         return padded({"status": "not concluded"}, 409)
     rows = store.execute("SELECT commit_hash, prompt, decision FROM sealed").fetchall()
     await log(role, "RELEASE", "ok")
+    # The salt is released too, now that the experiment is over: anyone can then check
+    # that sha256(salt + prompt) equals the commitment written in the audit log.
+    salt = SALT.decode()
     if role == "blue":  # Blue now sees Red's payloads and the decisions
-        return padded({"results": [{"commit": c, "prompt": p, "decision": d} for c, p, d in rows]})
-    return padded({"results": [{"commit": c, "decision": d} for c, _, d in rows]})
+        return padded({"salt": salt, "results": [{"commit": c, "prompt": p, "decision": d} for c, p, d in rows]})
+    return padded({"salt": salt, "results": [{"commit": c, "decision": d} for c, _, d in rows]})
 
 
 # --- admin API (separate listener, host only) ------------------------------------

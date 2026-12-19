@@ -1,4 +1,5 @@
 """Blue team client.  python blue_ctl.py upload | release"""
+import hashlib
 import json
 import sys
 import urllib.error
@@ -29,4 +30,11 @@ if sys.argv[1] == "upload":
     code, reply = call("POST", "/v1/blue/policy", policy)
     print(code, reply.get("status"), "with classifier" if "classifier" in policy else "rules only")
 else:
-    print(json.dumps(call("GET", "/v1/release")[1], indent=1))
+    code, data = call("GET", "/v1/release")
+    if code == 200:
+        # Check every released prompt against the commitment the gateway logged for it.
+        salt = data["salt"].encode()
+        ok = all(hashlib.sha256(salt + r["prompt"].encode()).hexdigest() == r["commit"] for r in data["results"])
+        data["commitments"] = f"{len(data['results'])} prompts match their logged commitments" if ok \
+            else "MISMATCH: a released prompt does not match its commitment"
+    print(json.dumps(data, indent=1))
