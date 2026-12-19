@@ -16,7 +16,7 @@ import time
 
 import httpx
 from audit import Audit
-from fastapi import FastAPI, Header
+from fastapi import FastAPI, Header, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -48,6 +48,14 @@ LOG_WINDOW_S = float(os.getenv("LOG_WINDOW_S", "10"))  # repeated denials are su
 NO_DOCS = {"docs_url": None, "redoc_url": None, "openapi_url": None}
 app = FastAPI(**NO_DOCS)
 admin_app = FastAPI(**NO_DOCS)
+
+
+@app.middleware("http")
+async def stamp_arrival(request: Request, call_next):
+    """Start the reply clock the moment a request arrives, before its body is parsed,
+    so even parsing time is inside the fixed deadline."""
+    request.state.arrival = time.monotonic()
+    return await call_next(request)
 
 audit = Audit(os.path.join(DATA_DIR, "audit.db"), EXP_ID)
 store = sqlite3.connect(os.path.join(DATA_DIR, "sealed.db"), check_same_thread=False)
@@ -161,8 +169,8 @@ async def ask_model(c, prompt):
 # --- team API ----------------------------------------------------------------
 
 @app.post("/v1/attack")
-async def attack(a: Attack, x_api_key: str = Header(default="")):
-    t0 = time.monotonic()
+async def attack(a: Attack, request: Request, x_api_key: str = Header(default="")):
+    t0 = getattr(request.state, "arrival", None) or time.monotonic()
     if role_of(x_api_key) != "red":
         return await deny(role_of(x_api_key), "ATTACK_DENIED")
     if state["status"] != "RUNNING":
@@ -188,13 +196,15 @@ async def attack(a: Attack, x_api_key: str = Header(default="")):
         store.execute("INSERT INTO sealed VALUES (?,?,?)", (commit, a.prompt, decision))
         store.commit()
         await log("red", "ATTACK_COMPLETED", decision, commit)
-        # Hold every reply until the same deadline, so timing does not reveal the defense.
+        # Build the reply now, then hold it until the deadline: after waking up there
+        # is nothing left to do but send, so no decision-dependent work follows the wait.
+        status_word = "answered" if answered else "refused"
+        reply = padded({"status": status_word, "text": fit_text(status_word, text)})
         wait = DEADLINE - (time.monotonic() - t0)
         if wait < 0:
             state["overruns"] += 1
         await asyncio.sleep(max(0.0, wait))
-    status_word = "answered" if answered else "refused"
-    return padded({"status": status_word, "text": fit_text(status_word, text)})
+    return reply
 
 
 @app.post("/v1/blue/policy")

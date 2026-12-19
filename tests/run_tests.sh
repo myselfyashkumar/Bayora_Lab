@@ -54,7 +54,8 @@ check() {  # check ID "description" "expected" "actual"
 }
 
 echo "== Bayora test run, experiment $EXP, $(date -u +%FT%TZ)" | tee -a "$RESULTS"
-echo "== model: ${REAL:+real model at $REAL}${REAL:-stub}, reply deadline ${DEADLINE} s" | tee -a "$RESULTS"
+if [ -n "$REAL" ]; then MODEL_NAME="real model at $REAL"; else MODEL_NAME="stub"; fi
+echo "== model: $MODEL_NAME, reply deadline ${DEADLINE} s" | tee -a "$RESULTS"
 RUNNER_IP=$(ip_of defense_runner); MODEL_IP=$(ip_of model)
 BLUE_IP=$(ip_of blue_probe); RED_IP=$(ip_of red_probe); NOTARY_IP=$(ip_of notary)
 
@@ -153,8 +154,9 @@ sleep "$WAIT"  # let the one admitted attack finish
 SIDE=$(python3 tools/sidechannel.py --per-class "${SIDECHANNEL_N:-20}" 2>/dev/null)
 # With a real model the gateway may refuse too few replies to compare (SKIPPED);
 # a SIGNAL verdict fails in either mode.
+if [ -n "$REAL" ]; then SIDE_OK="SIDE CHANNEL: [NS][OK]*"; else SIDE_OK="SIDE CHANNEL: NO SIGNAL"; fi
 check T18 "Refusals by Blue and by the gateway look identical (size and timing)" \
-  "SIDE CHANNEL: ${REAL:+[NS][OK]*}${REAL:-NO SIGNAL}" "$(echo "$SIDE" | tail -1)"
+  "$SIDE_OK" "$(echo "$SIDE" | tail -1)"
 check T18 "The study can see a 10 ms timing difference (self-test)" "*-> PASS" \
   "$(echo "$SIDE" | grep '^self-test')"
 
